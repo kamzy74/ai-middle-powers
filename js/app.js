@@ -108,7 +108,7 @@ document.getElementById("blocToggle").onchange = e => {
 
 /* ---------- COUNTRY CARD ---------- */
 function select(name){
-  selected = name; renderMap(); renderCard();
+  selected = name; renderMap(); renderCard(); mxMarkSelected(); renderTradeoffs(); renderTable();
   if (location.hash!=="#map" && location.hash!=="") location.hash="map";
 }
 function dots(v){ return "<b>"+"●".repeat(v)+"</b><s>"+"●".repeat(3-v)+"</s>"; }
@@ -163,38 +163,68 @@ function renderCard(){
           <div class="ref">Source: ${srcLinks(MIDDLE_SOURCES[cr.id]||[])}</div>`).join("")}</div>
       </div>`).join("") + `</div>`
     + (c.major ? majorSection(c.major, MAJOR_PILOT[c.name]) : `<p class="hint" style="margin:12px 0 0">Major power level: not assessed. The major power test covers 9 actors so far, so this country is placed by its middle power score.</p>`)
-    + `<p class="hint" style="margin:10px 0 0">Click a dimension to see its criteria. Scores are on a 0–3 scale.</p>`;
+    + `<p class="hint" style="margin:10px 0 0">Click a dimension to see its criteria. Scores are on a 0–3 scale. <a href="#evidence" style="color:var(--accent)">See this country in the evidence matrix</a></p>`;
   el.querySelectorAll(".dimhead").forEach(h => h.onclick = () => h.parentElement.classList.toggle("open"));
 }
 
 /* ---------- EXPLORE ---------- */
+// Filters on the left, sortable table with inline bars, inspector on the right. Selecting a row selects the country everywhere.
 let sortKey = "overall", sortDir = -1;
-const dimFilter = document.getElementById("dimFilter"), grpFilter = document.getElementById("grpFilter"), tierFilter = document.getElementById("tierFilter"), q = document.getElementById("q");
+const exTierOn = new Set(TIERS.map(t=>t.id));
+const dimFilter = document.getElementById("dimFilter"), grpFilter = document.getElementById("grpFilter"), regFilter = document.getElementById("regFilter"), q = document.getElementById("q");
 dimFilter.innerHTML += DIMENSIONS.map(d=>`<option value="${d.id}">${d.id}. ${d.name}</option>`).join("");
 grpFilter.innerHTML += [...new Set(COUNTRIES.map(c=>c.group))].map(g=>`<option>${g}</option>`).join("");
-tierFilter.innerHTML += TIERS.map(t=>`<option value="${t.id}">${t.name}</option>`).join("");
-[dimFilter,grpFilter,tierFilter].forEach(x=>x.onchange=renderTable); q.oninput = renderTable;
+regFilter.innerHTML += [...new Set(COUNTRIES.map(c=>c.region))].sort().map(g=>`<option>${g}</option>`).join("");
+[dimFilter,grpFilter,regFilter].forEach(x=>x.onchange=renderTable); q.oninput = renderTable;
+document.getElementById("exTiers").onchange = e => { const id=+e.target.dataset.t; e.target.checked ? exTierOn.add(id) : exTierOn.delete(id); renderTable(); };
+document.getElementById("exReset").onclick = () => { q.value=""; dimFilter.value=grpFilter.value=regFilter.value=""; TIERS.forEach(t=>exTierOn.add(t.id)); renderTable(); };
 function filtered(){
   const dq = dimFilter.value;
   return COUNTRIES.filter(c =>
     (!q.value || c.label.toLowerCase().includes(q.value.toLowerCase())) &&
     (!grpFilter.value || c.group===grpFilter.value) &&
-    (tierFilter.value==="" || c.tier===+tierFilter.value) &&
+    (!regFilter.value || c.region===regFilter.value) &&
+    exTierOn.has(c.tier) &&
     (!dq || (c.dim[dq] >= S.thr.strong && c.tier!==4)));
 }
 function renderTable(){
+  // tier checkboxes with counts across the whole test set
+  document.getElementById("exTiers").innerHTML = TIERS.map(t=>`<label><input type="checkbox" data-t="${t.id}" ${exTierOn.has(t.id)?"checked":""}><i style="background:${t.hex}"></i>${t.name}<span>${COUNTRIES.filter(c=>c.tier===t.id).length}</span></label>`).join("");
   const rows = filtered().sort((a,b)=>{
-    const va = sortKey==="label"||sortKey==="group" ? a[sortKey] : sortKey.length===1 ? a.dim[sortKey] : a[sortKey];
-    const vb = sortKey==="label"||sortKey==="group" ? b[sortKey] : sortKey.length===1 ? b.dim[sortKey] : b[sortKey];
-    return (va>vb?1:va<vb?-1:0)*sortDir;
+    const va = sortKey==="label"||sortKey==="group" ? a[sortKey] : sortKey==="major" ? (a.major?a.major.firm:-1) : sortKey.length===1 ? a.dim[sortKey] : a[sortKey];
+    const vb = sortKey==="label"||sortKey==="group" ? b[sortKey] : sortKey==="major" ? (b.major?b.major.firm:-1) : sortKey.length===1 ? b.dim[sortKey] : b[sortKey];
+    return (va>vb?1:va<vb?-1:0)*sortDir || b.overall-a.overall;
   });
-  const cols = [["label","Country"],["group","Test group"],...DIMENSIONS.map(d=>[d.id, d.id+". "+d.short]),["overall","Overall"],["tier","Tier"]];
+  const cols = [["label","Country"],["tier","Tier"],["overall","Overall"],...DIMENSIONS.map(d=>[d.id, d.id+" "+({A:"Econ",B:"Comp",C:"Dipl",D:"Sec",E:"Gov"})[d.id]]),["major","Major"]];
   const arrow = k => sortKey===k ? (sortDir>0?" ↑":" ↓") : "";
-  document.getElementById("tbl").innerHTML = `<thead><tr>${cols.map(([k,l])=>`<th data-k="${k}" class="${k.length===1||k==="overall"?"num":""}">${l}${arrow(k)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map(c=>`<tr data-n="${c.name}"><td class="hl">${c.label}</td><td>${c.group}</td>${DIMENSIONS.map(d=>`<td class="num"><span class="cell ${dimFilter.value===d.id?"hit":""}">${c.dim[d.id]}</span></td>`).join("")}<td class="num"><b>${c.overall}</b></td><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${tierOf(c.tier).hex};margin-right:6px"></i>${tierOf(c.tier).short}</td></tr>`).join("")}</tbody>`;
+  const bar = v => `<span class="mb"><i style="width:${v}%"></i><em>${v}</em></span>`;
+  document.getElementById("tbl").innerHTML = `<thead><tr>${cols.map(([k,l])=>`<th data-k="${k}" class="${k===sortKey?"on":""}" title="${esc((DIMENSIONS.find(d=>d.id===k)||{}).name||l)}">${l}${arrow(k)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(c=>`<tr data-n="${esc(c.name)}" tabindex="0" class="${c.name===selected?"sel":""}"><td class="hl">${esc(c.label)}</td><td class="tc"><i style="background:${tierOf(c.tier).hex}"></i>${tierOf(c.tier).short}</td><td>${bar(c.overall)}</td>${DIMENSIONS.map(d=>`<td class="${dimFilter.value===d.id?"hit":""}">${bar(c.dim[d.id])}</td>`).join("")}<td class="num mj">${c.major?`${c.major.firm}–${c.major.withBorderline}/${c.major.total}`:"—"}</td></tr>`).join("")}</tbody>`;
   document.querySelectorAll("#tbl th").forEach(th=>th.onclick=()=>{ const k=th.dataset.k; if (sortKey===k) sortDir*=-1; else {sortKey=k; sortDir=(k==="label"||k==="group")?1:-1;} renderTable(); });
-  document.querySelectorAll("#tbl tbody tr").forEach(tr=>tr.onclick=()=>{ location.hash="map"; select(tr.dataset.n); });
-  document.getElementById("dimHint").textContent = dimFilter.value ? `Showing countries that are not major powers and score at least ${S.thr.strong} on ${DIMENSIONS.find(d=>d.id===dimFilter.value).name} (${rows.length} found).` : `${rows.length} of ${COUNTRIES.length} test countries. Click a column to sort, or a row to open the country card.`;
+  document.querySelectorAll("#tbl tbody tr").forEach(tr=>{ tr.onclick=()=>pickCountry(tr.dataset.n); tr.onkeydown=e=>{ if (e.key==="Enter"||e.key===" "){ e.preventDefault(); pickCountry(tr.dataset.n); } }; });
+  document.getElementById("dimHint").textContent = (dimFilter.value ? `Showing countries that are not major powers and score at least ${S.thr.strong} on ${DIMENSIONS.find(d=>d.id===dimFilter.value).name} (${rows.length} found). ` : `${rows.length} of ${COUNTRIES.length} test countries. `) + "Click a column to sort, or a row to inspect the country.";
+  renderInspector();
+}
+/* Inspector: everything we know about the selected country on one panel */
+function renderInspector(){
+  const el = document.getElementById("exInsp"), c = byName[selected];
+  if (!c){ el.innerHTML = selected==="EU" ? `<h3>${esc(EU_BLOC.label)}</h3><p class="hint">The EU bloc is tested for major power status only and has no middle power scores. <a href="#map">Open its card</a>.</p>` : `<h5>Inspector</h5><p class="hint">Select a country in the table to see its dimension scores, its 20 criteria and where it is strongest and weakest.</p>`; return; }
+  const core = MX_CRIT.filter(cr=>!cr.proposed).map(cr=>({cr, v:c.s[cr.dim][cr.i]})).filter(x=>!S.off[x.cr.id]);
+  const hi = [...core].sort((a,b)=>b.v-a.v).slice(0,3), lo = [...core].sort((a,b)=>a.v-b.v).slice(0,3);
+  el.innerHTML = `<h3>${esc(c.label)}</h3><div class="meta">${esc(c.region)} · ${esc(c.group)}</div>
+    <div class="tierpill"><i style="background:${tierOf(c.tier).hex}"></i>${tierOf(c.tier).name} · overall ${c.overall}</div>
+    <h5>Dimensions (0–100)</h5>
+    ${DIMENSIONS.map(d=>`<div class="dimrow"><span title="${esc(d.name)}">${d.id}</span><div class="tr"><i style="width:${c.dim[d.id]}%"></i></div><b>${c.dim[d.id]}</b></div>`).join("")}
+    <h5>20 criteria, scored 0–3</h5>
+    <div class="cells">${DIMENSIONS.map(d=>`<div>${d.criteria.map((cr,i)=>{ const v=c.s[d.id][i]; return `<i class="${cr.proposed?"pr":""}" title="${esc(cr.id+" "+cr.name)}: ${v} of 3${S.off[cr.id]?" (not in scoring)":""}" style="background:${MX_RAMP[v]}${S.off[cr.id]?";opacity:.4":""}"></i>`; }).join("")}</div>`).join("")}</div>
+    <p class="hint" style="margin:4px 0 0">Darker = higher. Dashed = proposed A5. Faded = not in scoring.</p>
+    <h5>Strongest criteria</h5><ul class="lst">${hi.map(x=>`<li><span>${x.cr.id} ${esc(x.cr.name)}</span><b>${x.v}</b></li>`).join("")}</ul>
+    <h5>Weakest criteria</h5><ul class="lst">${lo.map(x=>`<li><span>${x.cr.id} ${esc(x.cr.name)}</span><b>${x.v}</b></li>`).join("")}</ul>
+    <h5>Major power test</h5>
+    <p style="margin:0;font-size:13px;color:var(--ink2)">${c.major ? `${c.major.firm} of ${c.major.total} criteria at the major power level (${c.major.firm}–${c.major.withBorderline} with borderline).` : "Not assessed. The test covers 9 actors so far."}</p>
+    <h5>Evidence</h5><span class="badge">Team judgement, 0–3</span><span class="badge">Per-score source and year: not yet recorded</span><span class="badge">Confidence: planned</span>
+    <p class="hint" style="margin:10px 0 0"><a href="#map" id="exOpen">Open full country card</a> · <a href="#evidence">See in evidence matrix</a></p>`;
+  const open = document.getElementById("exOpen"); if (open) open.onclick = e => { e.preventDefault(); location.hash="map"; };
 }
 document.getElementById("copyCsv").onclick = async () => {
   const crit = DIMENSIONS.flatMap(d=>d.criteria.map((c,i)=>({d:d.id,i,id:c.id})));
@@ -204,6 +234,144 @@ document.getElementById("copyCsv").onclick = async () => {
   catch(e){ toast("Copy was blocked by the browser"); }
 };
 function toast(m){ const t=document.getElementById("toast"); t.textContent=m; t.style.opacity=1; setTimeout(()=>t.style.opacity=0,1800); }
+
+/* ---------- EVIDENCE MATRIX ---------- */
+// All countries x all criteria. Cell colour = the 0-3 judgement; the number is always printed in the cell. Criteria switched off in Scoring settings stay visible but faded.
+const MX_RAMP = ["#f1efe8","#cfe0f5","#6aa0e0","#1c4f93"];
+const MX_CRIT = DIMENSIONS.flatMap(d=>d.criteria.map((cr,i)=>({...cr, dim:d.id, i})));
+let mxSort = "overall", mxGroup = false;
+const MX_SORTS = [["overall","Overall"], ...DIMENSIONS.map(d=>[d.id, d.id+". "+d.short]), ["region","Region"], ["label","A–Z"]];
+document.getElementById("mxSorts").innerHTML = MX_SORTS.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
+document.getElementById("mxRamp").innerHTML = [0,1,2,3].map(v=>`<i style="background:${MX_RAMP[v]};color:${inkOn(MX_RAMP[v])}">${v}</i>`).join("") + `<span>0 minimal · 3 leading</span>`;
+document.getElementById("mxSorts").onclick = e => { const b=e.target.closest("button"); if(!b) return; mxSort=b.dataset.k; renderMatrix(); };
+document.getElementById("mxGroup").onclick = () => { mxGroup=!mxGroup; renderMatrix(); };
+function mxCmp(){
+  const k = mxSort;
+  return (a,b) => k==="overall" ? b.overall-a.overall
+    : k==="region" ? a.region.localeCompare(b.region) || b.overall-a.overall
+    : k==="label" ? a.label.localeCompare(b.label)
+    : b.dim[k]-a.dim[k] || b.overall-a.overall;
+}
+function renderMatrix(){
+  document.querySelectorAll("#mxSorts button").forEach(b=>b.classList.toggle("on", b.dataset.k===mxSort));
+  const gb = document.getElementById("mxGroup"); gb.classList.toggle("on", mxGroup); gb.setAttribute("aria-pressed", mxGroup);
+  const list = [...COUNTRIES].sort(mxCmp());
+  const off = id => S.off[id];
+  const head = `<thead><tr class="g"><th class="lab"></th>${DIMENSIONS.map(d=>`<th colspan="${d.criteria.length}">${d.id}. ${esc(d.short)}</th>`).join("")}<th class="sumh" colspan="${DIMENSIONS.length+1}">Dimension scores (0–100) and overall</th><th class="tierh">Tier</th></tr>
+    <tr class="c"><th class="lab">Country</th>${MX_CRIT.map(c=>`<th class="${off(c.id)?"off":""}" title="${esc(c.id+" "+c.name)}${off(c.id)?" (not in scoring)":""}">${c.id}</th>`).join("")}${DIMENSIONS.map((d,k)=>`<th class="sc${k===0?" sc1":""}">${d.id}</th>`).join("")}<th class="sc">All</th><th></th></tr></thead>`;
+  const row = c => `<tr class="${c.name===selected?"sel":""}" data-n="${esc(c.name)}"><td class="lab">${esc(c.label)}${c.major?'<sup title="Tested for major power status">M</sup>':""}</td>${MX_CRIT.map(cr=>{
+      const v=c.s[cr.dim][cr.i];
+      return `<td class="mc ${off(cr.id)?"off":""}" data-id="${cr.id}" title="${esc(c.label)} · ${esc(cr.id+" "+cr.name)}: ${v} of 3${off(cr.id)?" (not in scoring)":""}" style="background:${MX_RAMP[v]};color:${inkOn(MX_RAMP[v])}">${v}</td>`; }).join("")}${DIMENSIONS.map((d,k)=>`<td class="sc${k===0?" sc1":""}">${c.dim[d.id]}</td>`).join("")}<td class="sc"><b>${c.overall}</b></td><td class="tierc"><i style="background:${tierOf(c.tier).hex}"></i>${tierOf(c.tier).short}</td></tr>`;
+  let body = "";
+  if (mxGroup) TIERS.forEach(t=>{ const l=list.filter(c=>c.tier===t.id); if (l.length) body += `<tr class="grp"><td colspan="${MX_CRIT.length+DIMENSIONS.length+3}"><i style="background:${t.hex}"></i>${t.name} · ${l.length}</td></tr>` + l.map(row).join(""); });
+  else body = list.map(row).join("");
+  document.getElementById("mx").innerHTML = head + "<tbody>" + body + "</tbody>";
+  document.querySelectorAll("#mx tbody tr[data-n]").forEach(tr=>tr.onclick=()=>{ location.hash="map"; select(tr.dataset.n); });
+  document.getElementById("mxCap").innerHTML = `<b>Figure 2.</b> Team judgements (0–3) for ${list.length} countries on ${MX_CRIT.length-1} core criteria plus the proposed A5 (labour and data supply). Faded columns are switched off in Scoring settings. “M” marks the ${list.filter(c=>c.major).length} countries tested for major power status (the EU is tested as a bloc, so it has no row). Scores are research-team judgements, not sourced data.`;
+  document.getElementById("mxKey").innerHTML = DIMENSIONS.map(d=>`<div class="card"><h3>${d.id}. ${esc(d.name)}</h3>${d.criteria.map(c=>`<div class="kr"><code>${c.id}</code><span>${esc(c.name)}${c.proposed?'<span class="badge">proposed</span>':''}<small>${srcLinks(MIDDLE_SOURCES[c.id]||[])}</small></span></div>`).join("")}</div>`).join("");
+}
+/* hover: show the country, criterion and score; and highlight the whole column */
+(function(){
+  const tbl = document.getElementById("mx"); let hc = null;
+  const clear = () => { tbl.querySelectorAll(".hc").forEach(x=>x.classList.remove("hc")); hc=null; };
+  tbl.addEventListener("mousemove", e => {
+    const td = e.target.closest("td.mc"); if (!td){ tip.style.opacity=0; clear(); return; }
+    const cr = MX_CRIT.find(c=>c.id===td.dataset.id), c = byName[td.parentNode.dataset.n];
+    tip.innerHTML = `<b>${esc(c.label)}</b><br>${esc(cr.id+" "+cr.name)}: <b>${c.s[cr.dim][cr.i]}</b> of 3<br><span style="opacity:.7">${esc(cr.ref||"")}</span>${S.off[cr.id]?'<br><i>Not in scoring</i>':""}`;
+    tip.style.left=(e.clientX+14)+"px"; tip.style.top=(e.clientY+12)+"px"; tip.style.opacity=1;
+    if (hc!==cr.id){ clear(); tbl.querySelectorAll(`td[data-id="${cr.id}"]`).forEach(x=>x.classList.add("hc")); hc=cr.id; }
+  });
+  tbl.addEventListener("mouseleave", () => { tip.style.opacity=0; clear(); });
+})();
+function mxMarkSelected(){ document.querySelectorAll("#mx tbody tr[data-n]").forEach(tr=>tr.classList.toggle("sel", tr.dataset.n===selected)); }
+function mxScrollToSelected(){
+  const g = document.getElementById("mxGrid"), r = document.querySelector("#mx tbody tr.sel");
+  if (g && r) g.scrollTop = Math.max(0, r.offsetTop - g.clientHeight/2);
+}
+
+/* ---------- TRADE-OFFS (scatter) ---------- */
+// Pick any two dimensions. Lenses are ready-made comparisons; the first is the most relevant to who can shape AI safety rules.
+const TX_LENSES = [
+  {name:"Compute × governance", x:"B", y:"E", q:"Who can both build and govern AI?"},
+  {name:"Security × diplomacy", x:"D", y:"C", q:"Hard power versus convening power"},
+  {name:"Economy × compute", x:"A", y:"B", q:"Does economic weight translate into compute?"},
+  {name:"Diplomacy × governance", x:"C", y:"E", q:"Who turns influence into AI rules?"}
+];
+const txState = { x:"B", y:"E", lens:0 };
+const txDim = id => DIMENSIONS.find(d=>d.id===id);
+document.getElementById("txLens").innerHTML = TX_LENSES.map((l,i)=>`<button data-i="${i}">${l.name}</button>`).join("");
+["txX","txY"].forEach(id=>document.getElementById(id).innerHTML = DIMENSIONS.map(d=>`<option value="${d.id}">${d.id}. ${d.name}</option>`).join(""));
+document.getElementById("txLens").onclick = e => { const b=e.target.closest("button"); if(!b) return; const l=TX_LENSES[+b.dataset.i]; txState.lens=+b.dataset.i; txState.x=l.x; txState.y=l.y; renderTradeoffs(); };
+document.getElementById("txX").onchange = e => { txState.x=e.target.value; txState.lens=-1; renderTradeoffs(); };
+document.getElementById("txY").onchange = e => { txState.y=e.target.value; txState.lens=-1; renderTradeoffs(); };
+function pickCountry(name){ selected=name; renderMap(); renderCard(); mxMarkSelected(); renderTradeoffs(); renderTable(); }
+function renderTradeoffs(){
+  const X=txState.x, Y=txState.y, dx=txDim(X), dy=txDim(Y), lens=TX_LENSES[txState.lens];
+  document.getElementById("txX").value=X; document.getElementById("txY").value=Y;
+  document.querySelectorAll("#txLens button").forEach((b,i)=>b.classList.toggle("on", i===txState.lens));
+  document.getElementById("txTitle").textContent = lens ? lens.q : `${dx.name} versus ${dy.name}`;
+  document.getElementById("txSub").textContent = `x: ${dx.name}. y: ${dy.name}. Each dot is a country and its size is the overall score. Colour is the tier; the tier name is in the key and on hover.`;
+  const W=760, H=520, m={l:56,r:16,t:14,b:46};
+  const x=d3.scaleLinear([0,100],[m.l,W-m.r]), y=d3.scaleLinear([0,100],[H-m.b,m.t]), r=d3.scaleSqrt([0,100],[3.5,12]);
+  const svg=d3.select("#txSvg"); svg.selectAll("*").remove();
+  const css=getComputedStyle(document.documentElement), ink=css.getPropertyValue("--ink").trim(), ink2=css.getPropertyValue("--ink2").trim(), muted=css.getPropertyValue("--muted").trim(), line=css.getPropertyValue("--line").trim();
+  svg.append("rect").attr("x",x(50)).attr("y",y(100)).attr("width",x(100)-x(50)).attr("height",y(50)-y(100)).attr("fill","#f3f0e6");
+  [0,25,50,75,100].forEach(v=>{
+    const mid = v===50;
+    svg.append("line").attr("x1",x(v)).attr("x2",x(v)).attr("y1",y(0)).attr("y2",y(100)).attr("stroke",mid?"#bdb8a8":line).attr("stroke-dasharray",mid?"4 3":null);
+    svg.append("line").attr("y1",y(v)).attr("y2",y(v)).attr("x1",x(0)).attr("x2",x(100)).attr("stroke",mid?"#bdb8a8":line).attr("stroke-dasharray",mid?"4 3":null);
+    svg.append("text").attr("x",x(v)).attr("y",y(0)+16).attr("text-anchor","middle").attr("font-size",11).attr("fill",muted).text(v);
+    svg.append("text").attr("x",x(0)-8).attr("y",y(v)+4).attr("text-anchor","end").attr("font-size",11).attr("fill",muted).text(v);
+  });
+  svg.append("text").attr("x",(x(0)+x(100))/2).attr("y",H-8).attr("text-anchor","middle").attr("font-size",12.5).attr("font-weight",600).attr("fill",ink).text(`${dx.name} →`);
+  svg.append("text").attr("transform",`translate(14,${(y(0)+y(100))/2}) rotate(-90)`).attr("text-anchor","middle").attr("font-size",12.5).attr("font-weight",600).attr("fill",ink).text(`${dy.name} →`);
+  svg.append("text").attr("x",x(100)-6).attr("y",y(100)+16).attr("text-anchor","end").attr("font-size",11).attr("font-weight",600).attr("fill",muted).text("50+ ON BOTH");
+  svg.append("text").attr("x",x(0)+8).attr("y",y(0)-8).attr("font-size",11).attr("font-weight",600).attr("fill",muted).text("UNDER 50 ON BOTH");
+  // Countries with identical scores would sit on top of each other, so they are spread slightly (sunflower pattern) and none is hidden.
+  const groups = {}; COUNTRIES.forEach(c=>{ (groups[c.dim[X]+","+c.dim[Y]] ||= []).push(c); });
+  const pos = {};
+  Object.values(groups).forEach(g=>g.sort((a,b)=>b.overall-a.overall).forEach((c,i)=>{ const a=i*2.39996, d=i?7.5*Math.sqrt(i):0; pos[c.name]={px:x(c.dim[X])+Math.cos(a)*d, py:y(c.dim[Y])+Math.sin(a)*d}; }));
+  const sel = byName[selected];
+  svg.append("g").selectAll("circle").data([...COUNTRIES].sort((a,b)=>b.overall-a.overall)).join("circle")
+    .attr("cx",c=>pos[c.name].px).attr("cy",c=>pos[c.name].py).attr("r",c=>r(c.overall)).attr("fill",c=>tierOf(c.tier).hex).attr("fill-opacity",1)
+    .attr("stroke",c=>c===sel?ink:"#fff").attr("stroke-width",c=>c===sel?2.5:1).style("cursor","pointer")
+    .attr("tabindex",0).attr("role","button").attr("aria-label",c=>`${c.label}, ${tierOf(c.tier).name}, ${dx.short} ${c.dim[X]}, ${dy.short} ${c.dim[Y]}`)
+    .on("mousemove",(e,c)=>{ tip.innerHTML=`<b>${esc(c.label)}</b><br>${tierOf(c.tier).name} · overall ${c.overall}<br>${dx.short} ${c.dim[X]} · ${dy.short} ${c.dim[Y]}`; tip.style.left=(e.clientX+14)+"px"; tip.style.top=(e.clientY+12)+"px"; tip.style.opacity=1; })
+    .on("mouseleave",()=>tip.style.opacity=0)
+    .on("click",(e,c)=>pickCountry(c.name))
+    .on("keydown",(e,c)=>{ if (e.key==="Enter"||e.key===" "){ e.preventDefault(); pickCountry(c.name); } });
+  // Labels: selected first, then the highest overall scores; skip any label that would overlap another label or a dot.
+  const placed=[], labels=[];
+  const order=[...COUNTRIES].sort((a,b)=>b.overall-a.overall);
+  [sel, ...order.filter(c=>c!==sel)].forEach((c,i)=>{
+    if (!c || (i>0 && labels.length>=24)) return;
+    const t=c.label, w=t.length*6.2+4, {px,py}=pos[c.name], rr=r(c.overall);
+    for (const [lx,ly,a] of [[px+rr+3,py+4,"start"],[px-rr-3,py+4,"end"],[px,py-rr-4,"middle"],[px,py+rr+12,"middle"]]){
+      const x0=a==="start"?lx:a==="end"?lx-w:lx-w/2, b={x0,x1:x0+w,y0:ly-11,y1:ly+3};
+      if (b.x0<m.l-4||b.x1>W-4||b.y0<4||b.y1>H-m.b+2) continue;
+      if (placed.some(p=>b.x0<p.x1&&b.x1>p.x0&&b.y0<p.y1&&b.y1>p.y0)) continue;
+      if (COUNTRIES.some(o=>{ if(o===c) return false; const q=pos[o.name], or=r(o.overall)+1; return b.x0<q.px+or&&b.x1>q.px-or&&b.y0<q.py+or&&b.y1>q.py-or; })) continue;
+      placed.push(b); labels.push({t,lx,ly,a,sel:c===sel}); break;
+    }
+  });
+  svg.append("g").style("pointer-events","none").selectAll("text").data(labels).join("text").attr("x",d=>d.lx).attr("y",d=>d.ly).attr("text-anchor",d=>d.a).attr("font-size",11).attr("font-weight",d=>d.sel?700:500).attr("fill",ink)
+    .attr("paint-order","stroke").attr("stroke","#fff").attr("stroke-width",3).text(d=>d.t);
+  document.getElementById("txLegend").innerHTML = TIERS.map(t=>`<span><i style="background:${t.hex}"></i>${t.name}</span>`).join("") + `<span style="color:var(--muted)">Size = overall score</span>`;
+  document.getElementById("txCap").innerHTML = `<b>Figure 3.</b> ${esc(dx.name)} (x) against ${esc(dy.name)} (y), ${COUNTRIES.length} countries. Dimension scores are means of 0–3 team judgements converted to 0–100, not sourced data. Countries with identical scores are spread slightly so none is hidden. A country's tier can differ from its position because the major power test runs first and the overall score averages all five dimensions.`;
+  // Reading panel, written from the data
+  const both = COUNTRIES.filter(c=>c.dim[X]>=50&&c.dim[Y]>=50).sort((a,b)=>b.dim[X]+b.dim[Y]-a.dim[X]-a.dim[Y]);
+  const gaps = X===Y ? [] : COUNTRIES.filter(c=>c.tier<3).map(c=>({c,d:c.dim[X]-c.dim[Y]})).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,3);
+  document.getElementById("txSide").innerHTML = `
+    <h5>Reading this view</h5>
+    <p><b>${both.length} of ${COUNTRIES.length}</b> countries score 50 or more on both axes${both.length?`: ${both.slice(0,7).map(c=>esc(c.label)).join(", ")}${both.length>7?` and ${both.length-7} more`:""}`:""}.</p>
+    ${gaps.length?`<p>Largest gaps between the two axes, leaving out Major and Emerging powers:</p><ol>${gaps.map(g=>`<li>${esc(g.c.label)}: ${g.c.dim[X]} on ${dx.short.toLowerCase()}, ${g.c.dim[Y]} on ${dy.short.toLowerCase()}</li>`).join("")}</ol>`:""}
+    <div class="txsel">${sel ? `<h5>Selected</h5><h3>${esc(sel.label)}</h3>
+      <div class="tierpill"><i style="background:${tierOf(sel.tier).hex}"></i>${tierOf(sel.tier).name} · overall ${sel.overall}</div>
+      ${DIMENSIONS.map(d=>`<div class="lol"><span>${d.short}</span><div class="tr"><i class="${d.id===X||d.id===Y?"ax":""}" style="left:${sel.dim[d.id]}%"></i></div><b>${sel.dim[d.id]}</b></div>`).join("")}
+      <p class="hint" style="margin:8px 0 0"><a href="#map" id="txOpen">Open full country card</a> · <a href="#evidence">See in evidence matrix</a></p>`
+      : `<h5>Selected</h5><p class="hint">Click a point to see a country's five dimension scores.</p>`}</div>`;
+  const open=document.getElementById("txOpen"); if (open) open.onclick=e=>{ e.preventDefault(); location.hash="map"; };
+}
 
 /* ---------- CANDIDATES ---------- */
 function renderCandidates(){
@@ -319,33 +487,59 @@ function renderMapExtra(){
 /* ---------- HOW IT WORKS TAB ---------- */
 function renderHow(){
   const nCrit = DIMENSIONS.reduce((a,d)=>a+d.criteria.filter(c=>!c.proposed).length,0);
+  const inScoring = DIMENSIONS.flatMap(d=>d.criteria).filter(c=>!S.off[c.id]).length;
+  const M = MAJOR_RULES.major, E = MAJOR_RULES.emerging;
+  const tested = Object.keys(MAJOR_PILOT).length + 1;
+  const wtxt = DIMENSIONS.map(d=>`${d.id} ${S.w[d.id]}`).join(", ");
+  const rules = {
+    4:`At least ${M.minTotal} of ${nCrit} criteria at the major power level, and the minimum in every dimension (${DIMENSIONS.map(d=>`${d.id} ${M.minPerDim[d.id]}`).join(", ")}). Tested for ${tested} actors so far; everyone else is not assessed and moves on.`,
+    3:`${E.minTotal} or more criteria at the major power level but not Major. A watchlist.`,
+    2:`Overall score ${S.thr.strong} or more.`,
+    1:`Overall score ${S.thr.weak} to ${S.thr.strong-1}.`,
+    0:`Overall score under ${S.thr.weak}.`};
+  const scale = [["0","Minimal"],["1","Limited"],["2","Significant"],["3","Leading, globally significant"]];
+  const cards = [
+    ["Weighting", `Dimensions count equally unless you change the weights under Scoring settings. Alternatives still to decide: equal weight per criterion, expert-panel weights, a sensitivity analysis.`],
+    ["Cut-offs", `The ${S.thr.strong} and ${S.thr.weak} tier boundaries are working values that you can move in Scoring settings. How to set them is undecided.`],
+    ["Coverage", `The ${COUNTRIES.length}-country test set was chosen by judgement, not by a sampling rule. Grey countries on the map are not in it yet.`],
+    ["Labour and data supply (A5)", `Proposed as a criterion and switched off by default. It is not scored until the team decides.`],
+    ["Major power levels", `The thresholds are proposals to test with our mentor, and some are still qualitative.`],
+    ["Outside evidence", `Whether and how outside contributors can submit scores or sources is open. Feedback does not change any score or tier automatically.`]];
   document.getElementById("how").innerHTML = `
-    <h2 class="sec">How a country gets its tier</h2>
-    <div class="steps">
-      <div class="card"><span class="no">1</span><h3>Major power test</h3><p>Nine actors are first checked against ${MAJOR_RULES.major.minTotal} of 20 criteria at the major power level, with a minimum in every dimension. Anything short of that moves on.</p></div>
-      <div class="card"><span class="no">2</span><h3>Score the five dimensions</h3><p>Each country is assessed on ${nCrit} criteria across economic weight, compute capacity, diplomatic leverage, security and strategic weight, and AI governance. Each dimension is scored 0 to 100.</p></div>
-      <div class="card"><span class="no">3</span><h3>Place in a tier</h3><p>The overall score places a country as a strong middle power (${S.thr.strong} or above), a weak middle power (${S.thr.weak} to ${S.thr.strong-1}) or not a middle power. The cut-offs and weights can be changed under Scoring settings.</p></div>
-    </div>
-    <h2 class="sec">The five dimensions</h2>
-    <div class="dimgrid">${DIMENSIONS.map(d=>`<div class="card"><span class="no">${d.id}</span><h3>${d.name}</h3><ul>${d.criteria.filter(c=>!c.proposed).map(c=>`<li>${c.name}</li>`).join("")}</ul></div>`).join("")}</div>
-    <p class="hint" style="margin:14px 0 0">Open the Framework tab for the measure, major power level and source behind each criterion.</p>`;
+    <div class="mstep"><div class="mno">01</div><div><h2>Define the five levers</h2>
+      <p class="md">We measure leverage over AI along five dimensions. Each is built from 3 to 5 criteria, ${nCrit} in total, with one more (A5) proposed.</p>
+      <div class="pillars">${DIMENSIONS.map(d=>`<div class="pil"><div class="L">${d.id}</div><div class="nm">${esc(d.name)}</div><ul>${d.criteria.map(c=>`<li class="${c.proposed?"pr":""}"><b>${c.id}</b><span>${esc(c.name)}${c.proposed?" (proposed)":""}</span></li>`).join("")}</ul></div>`).join("")}</div></div></div>
+    <div class="mstep"><div class="mno">02</div><div><h2>Score each criterion 0–3</h2>
+      <p class="md">The team judges each country on each criterion, citing a reference source family for the measure. These are judgements today, to be replaced with sourced data wherever a criterion can be measured.</p>
+      <div class="scale">${scale.map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join("")}</div>
+      <div class="eq">dimension score = mean of its criteria in scoring ÷ 3 × 100 &nbsp;·&nbsp; overall = weighted mean of the five dimensions (weights now: ${wtxt})</div>
+      <p class="hint" style="margin:8px 0 0">${inScoring} criteria are in scoring now. Switch criteria on or off in the Framework tab.</p></div></div>
+    <div class="mstep"><div class="mno">03</div><div><h2>Sort countries into tiers</h2>
+      <p class="md">The major power test runs first. Anything that does not pass it is placed by overall score. Colour is always paired with the tier name. Select a country to open its card.</p>
+      <div class="ladder">${TIERS.map(t=>{ const l=COUNTRIES.filter(c=>c.tier===t.id).sort((a,b)=>b.overall-a.overall); return `<div class="rung" style="border-left-color:${t.hex}"><div class="rh"><b>${t.name}</b><em>${l.length}</em><span>${rules[t.id]}</span></div><div class="chips">${l.length ? l.map(c=>`<button class="chip" data-c="${esc(c.name)}">${esc(c.label)} <small>${c.overall}</small></button>`).join("") : `<span class="hint">No country in this tier at the current settings</span>`}</div></div>`; }).join("")}</div></div></div>
+    <div class="mstep"><div class="mno">04</div><div><h2>Read it with care</h2>
+      <p class="md">A tier summarises five very different scores. Look at the dimension scores before drawing conclusions. These decisions are still open with our mentor.</p>
+      <div class="qs">${cards.map(([h,t])=>`<div class="card"><b>${h}</b>${t}</div>`).join("")}</div>
+      <p class="hint" style="margin:14px 0 0">The measure, major power level and source behind each criterion are in the Framework tab. The evidence matrix shows every score.</p></div></div>`;
+  document.querySelectorAll("#how .chip").forEach(b=>b.onclick=()=>{ select(b.dataset.c); window.scrollTo({top:0,behavior:"smooth"}); });
 }
 document.getElementById("siteFooter").innerHTML = `
   <div class="ft">
     <div><strong>AI Middle Powers Explorer</strong><p>A research project of the BASE Fellowship on how middle powers shape international AI governance.</p></div>
     <div><strong>Team</strong><p>Kamilah Idris and Chris Agape Ajah<br>Mentor: Erik Leklem, AI governance</p></div>
     <div><strong>About the scores</strong><p>Country scores are 0 to 3 assessments by the research team, to be replaced with sourced data where a criterion can be measured. Major power results follow the team&rsquo;s published criteria. Tier cut-offs are adjustable.</p></div>
-    <div><strong>Explore</strong><p><a href="#map">Overview</a> · <a href="#explore">Data</a> · <a href="#candidates">Candidates</a> · <a href="#framework">Framework</a> · <a href="#how">How it works</a> · <a href="#findings">Findings</a></p></div>
+    <div><strong>Explore</strong><p><a href="#map">Overview</a> · <a href="#evidence">Evidence</a> · <a href="#tradeoffs">Trade-offs</a> · <a href="#explore">Data</a> · <a href="#candidates">Candidates</a> · <a href="#framework">Framework</a> · <a href="#how">How it works</a> · <a href="#findings">Findings</a></p></div>
   </div>`;
 
 /* ---------- ROUTING ---------- */
 function route(){
   const v = (location.hash||"#map").slice(1);
-  const ok = ["map","explore","candidates","framework","how","findings","feedback"].includes(v) ? v : "map";
+  const ok = ["map","evidence","tradeoffs","explore","candidates","framework","how","findings","feedback"].includes(v) ? v : "map";
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on", s.id==="v-"+ok));
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on", a.dataset.v===ok));
+  if (ok==="evidence") mxScrollToSelected();
 }
 window.addEventListener("hashchange", route);
 
-function refresh(redrawFw=true){ compute(); renderMap(); renderCard(); renderTable(); renderCandidates(); renderMapExtra(); renderHow(); if (redrawFw) renderFramework(); }
+function refresh(redrawFw=true){ compute(); renderMap(); renderCard(); renderTable(); renderMatrix(); renderTradeoffs(); renderCandidates(); renderMapExtra(); renderHow(); if (redrawFw) renderFramework(); }
 renderSettings(); refresh(); route();
