@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Middle Powers: 5 design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+:root{--ink:#1d1d1b;--ink2:#55534e;--muted:#8a877f;--line:#e3e0d8;--bg:#ebe9e3;
+ --t4:#6b2d8f;--t3:#c98000;--t2:#0c4815;--t1:#4f83ce;--t0:#33c0c7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+a{color:inherit}
+.serif{font-family:"Source Serif 4",Georgia,serif}
+/* review shell */
+.top{position:sticky;top:0;z-index:50;background:#1d1d1b;color:#fff;display:flex;gap:6px;align-items:center;padding:10px 24px;flex-wrap:wrap}
+.top b{margin-right:10px;font-weight:600}
+.top a{color:#d8d5cc;text-decoration:none;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid #444}
+.top a:hover{background:#333;color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.intro{padding:36px 0 8px}
+.intro h1{font-family:"Source Serif 4",serif;font-size:34px;margin:0 0 8px;letter-spacing:-.01em}
+.intro p{max-width:780px;color:var(--ink2);margin:0 0 8px}
+.cmp{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:22px 0 10px}
+.cmp a{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;display:block}
+.cmp a:hover{border-color:#999}
+.cmp small{color:var(--muted);font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-size:10.5px}
+.cmp b{display:block;font-family:"Source Serif 4",serif;font-size:17px;margin:2px 0 4px}
+.cmp span{font-size:12.5px;color:var(--ink2)}
+@media(max-width:1000px){.cmp{grid-template-columns:1fr 1fr}}
+.concept{padding:44px 0 6px}
+.brief{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-bottom:16px;align-items:start}
+@media(max-width:900px){.brief{grid-template-columns:1fr}}
+.brief .num{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.brief h2{font-family:"Source Serif 4",serif;font-size:28px;margin:2px 0 6px;letter-spacing:-.01em}
+.brief p{margin:0;color:var(--ink2)}
+.brief dl{margin:0;display:grid;grid-template-columns:92px 1fr;gap:6px 12px;font-size:13px}
+.brief dt{font-weight:600;color:var(--muted)}
+.brief dd{margin:0;color:var(--ink2)}
+.frame{background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 12px 36px rgba(0,0,0,.10);overflow:hidden;border:1px solid #d6d3ca}
+.chrome{height:34px;background:#e9e7e1;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid #d6d3ca}
+.chrome i{width:10px;height:10px;border-radius:50%;background:#c9c6bd}
+.chrome span{margin-left:12px;background:#f7f6f2;border-radius:6px;padding:2px 12px;font-size:11.5px;color:var(--muted);flex:1;max-width:420px}
+.rec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:50px 0 60px}
+.rec h2{font-family:"Source Serif 4",serif;margin:0 0 8px;font-size:24px}
+.rec ol{margin:8px 0 0;padding-left:20px;color:var(--ink2)} .rec li{margin:4px 0}
+.tip{position:fixed;pointer-events:none;background:#1d1d1b;color:#fff;padding:7px 10px;border-radius:6px;font-size:12.5px;opacity:0;transition:opacity .08s;z-index:99;max-width:240px}
+.tp{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12px;padding:2px 9px;border-radius:999px;background:#f1efe9;white-space:nowrap}
+.tp i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+/* ===== 1 ATLAS (Our World in Data inspired) ===== */
+.c1{font-family:Inter,sans-serif;color:#333}
+.c1 .pg{padding:26px 34px 22px}
+.c1 h3.t{font-family:"Playfair Display",serif;font-size:30px;line-height:1.15;margin:0 0 6px;color:#1d3d63;font-weight:700}
+.c1 .st{color:#5b5b5b;margin:0 0 16px;max-width:760px}
+.c1 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.c1 .tabs{display:flex;gap:2px;border-bottom:1px solid #dadada;margin-bottom:12px}
+.c1 .tabs button{border:0;background:none;padding:8px 16px;font:inherit;font-weight:600;color:#6e7581;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.c1 .tabs button.on{color:#1d3d63;border-color:#1d3d63}
+.c1 select{font:inherit;font-size:13px;border:1px solid #cfcfcf;border-radius:4px;padding:5px 8px;background:#fff}
+.c1 .mapbox{position:relative;border:1px solid #eee;border-radius:4px}
+.c1 .mapbox svg{width:100%;height:auto;display:block}
+.c1 .leg{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 4px 2px;font-size:12px;color:#555}
+.c1 .leg span{display:inline-flex;align-items:center;gap:6px}
+.c1 .leg i{width:26px;height:10px;display:inline-block}
+.c1 .leg em{font-style:normal;color:#999}
+.c1 .tl{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:12.5px;color:#777}
+.c1 .tl input{flex:1;accent-color:#1d3d63}
+.c1 .tl button{border:1px solid #ccc;background:#fff;border-radius:50%;width:30px;height:30px}
+.c1 .pop{position:absolute;right:12px;top:12px;width:250px;background:#fff;border:1px solid #d0d0d0;box-shadow:0 4px 18px rgba(0,0,0,.12);border-radius:6px;padding:12px 14px;font-size:12.5px}
+.c1 .pop h4{margin:0;font-family:"Playfair Display",serif;font-size:18px;color:#1d3d63}
+.c1 .pop .r{display:grid;grid-template-columns:78px 1fr 26px;gap:6px;align-items:center;margin-top:5px;font-size:11.5px}
+.c1 .pop .r b{height:6px;background:#1d3d63;display:block}
+.c1 .foot{margin-top:14px;padding-top:10px;border-top:1px solid #e6e6e6;font-size:12px;color:#777;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.c1 .foot .acts{display:flex;gap:8px}
+.c1 .foot .acts span{border:1px solid #d0d0d0;border-radius:4px;padding:3px 10px;color:#444;font-weight:500}
+.c1 table{border-collapse:collapse;width:100%;font-size:13px}
+.c1 th,.c1 td{padding:7px 8px;border-bottom:1px solid #eee;text-align:left}
+.c1 .tw{max-height:430px;overflow:auto;border:1px solid #eee}
+.c1 th{position:sticky;top:0;background:#f7f9fb;color:#1d3d63;font-size:12px}
+.c1 .mini{display:inline-block;height:7px;background:#1d3d63;vertical-align:middle;margin-right:6px;border-radius:2px}
+.c1 .pnl{display:none}.c1 .pnl.on{display:block}
+
+/* ===== 2 PASSPORT (country-first) ===== */
+.c2{background:#f4efe6;color:#2a2118}
+.c2 .hero{padding:40px 40px 22px;text-align:center}
+.c2 .eb{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#9a5b36;font-weight:700}
+.c2 h3.t{font-family:"Source Serif 4",serif;font-size:38px;margin:8px 0 18px;line-height:1.12;letter-spacing:-.015em}
+.c2 .sb{position:relative;max-width:560px;margin:0 auto}
+.c2 .sb input{width:100%;font:inherit;font-size:17px;padding:15px 20px 15px 46px;border-radius:999px;border:1.5px solid #cdbfa8;background:#fffdf8;outline:none;color:#2a2118}
+.c2 .sb input:focus{border-color:#9a5b36;box-shadow:0 0 0 4px #9a5b3622}
+.c2 .sb:before{content:"";position:absolute;left:19px;top:50%;width:11px;height:11px;border:2px solid #9a5b36;border-radius:50%;transform:translateY(-70%)}
+.c2 .sb:after{content:"";position:absolute;left:31px;top:50%;width:7px;height:2px;background:#9a5b36;transform:translateY(5px) rotate(45deg)}
+.c2 .sug{position:absolute;left:8px;right:8px;top:58px;background:#fffdf8;border:1px solid #d9ccb5;border-radius:12px;box-shadow:0 12px 28px rgba(60,40,10,.14);text-align:left;z-index:5;overflow:hidden;display:none}
+.c2 .sug div{padding:9px 16px;cursor:pointer;display:flex;justify-content:space-between;font-size:14px}
+.c2 .sug div:hover,.c2 .sug div.hl{background:#f3e9d8}
+.c2 .sug small{color:#8d7f6a}
+.c2 .quick{margin-top:14px;font-size:13px;color:#7c6e58}
+.c2 .quick a{display:inline-block;margin:3px 3px;padding:3px 11px;border:1px solid #cdbfa8;border-radius:999px;text-decoration:none;color:#5a4a36;background:#fbf6ec;cursor:pointer}
+.c2 .quick a:hover{background:#efe3cf}
+.c2 .prof{margin:6px 34px 34px;background:#fffdf8;border:1px solid #e0d4bf;border-radius:14px;padding:30px 34px;display:grid;grid-template-columns:1.05fr 1fr;gap:34px}
+@media(max-width:900px){.c2 .prof{grid-template-columns:1fr}}
+.c2 .nm{font-family:"Source Serif 4",serif;font-size:54px;line-height:1;margin:0;letter-spacing:-.02em}
+.c2 .mt{color:#8d7f6a;margin-top:8px}
+.c2 .stamp{display:inline-block;margin-top:18px;border:3px double;padding:8px 16px;border-radius:6px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:14px;transform:rotate(-2.5deg)}
+.c2 .big{font-family:"Source Serif 4",serif;font-size:64px;line-height:1;margin-top:20px}
+.c2 .big small{font-size:16px;color:#8d7f6a;font-family:Inter}
+.c2 .say{margin:12px 0 0;font-family:"Source Serif 4",serif;font-size:17px;line-height:1.5;color:#4b3e2e;max-width:420px}
+.c2 .cols3{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;border-top:1px solid #e6dcc9;padding-top:22px}
+@media(max-width:900px){.c2 .cols3{grid-template-columns:1fr}}
+.c2 h5{margin:0 0 8px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#9a5b36}
+.c2 .lv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed #e6dcc9;font-size:13.5px}
+.c2 .lv span{color:#8d7f6a;white-space:nowrap}
+.c2 .pe{display:inline-block;margin:0 6px 6px 0;padding:5px 12px;border-radius:999px;background:#f3e9d8;cursor:pointer;font-size:13px;border:1px solid #e0d1b6}
+.c2 .pe:hover{background:#ecdcc0}
+.c2 .src{grid-column:1/-1;font-size:12px;color:#8d7f6a;border-top:1px solid #e6dcc9;padding-top:12px}
+.c2 .empty{margin:6px 34px 34px;background:#fffdf8;border:1.5px dashed #cdbfa8;border-radius:14px;padding:44px;text-align:center}
+.c2 .empty h4{font-family:"Source Serif 4",serif;font-size:28px;margin:0 0 6px}
+.c2 .empty button{margin-top:14px;font:inherit;padding:9px 18px;border-radius:999px;border:0;background:#9a5b36;color:#fff;cursor:pointer;font-weight:600}
+
+/* ===== 3 LONG READ (Carnegie-style scrollytelling) ===== */
+.c3{background:#0e1a2b;color:#eaf0f7}
+.c3 .scroller{height:780px;overflow:auto;scroll-behavior:smooth;position:relative}
+.c3 .hero{min-height:560px;padding:70px 56px;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(1200px 500px at 80% 10%,#1d3557 0,transparent 60%)}
+.c3 .k{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#f0b44c;font-weight:700}
+.c3 .hero h3{font-family:"Source Serif 4",serif;font-weight:700;font-size:62px;line-height:1.04;margin:14px 0 16px;max-width:760px;letter-spacing:-.02em}
+.c3 .hero p{font-size:19px;max-width:620px;color:#b6c4d8;margin:0}
+.c3 .cue{margin-top:34px;color:#8aa0bd;font-size:13px}
+.c3 .nums{display:flex;gap:34px;margin-top:34px;flex-wrap:wrap}
+.c3 .nums b{display:block;font-family:"Source Serif 4",serif;font-size:42px;line-height:1}
+.c3 .nums span{font-size:12.5px;color:#8aa0bd}
+.c3 .story{display:grid;grid-template-columns:1.3fr 1fr}
+@media(max-width:900px){.c3 .story{grid-template-columns:1fr}}
+.c3 .stick{position:sticky;top:0;height:780px;padding:26px 14px 26px 30px;display:flex;flex-direction:column;justify-content:center}
+.c3 .panel{background:#f1ede4;border-radius:10px;padding:10px;position:relative}
+.c3 .panel svg{width:100%;height:auto;display:block}
+.c3 .cap{color:#f1ede4;font-size:12.5px;margin-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.c3 .cap .lg{display:flex;gap:12px;flex-wrap:wrap;color:#b6c4d8}
+.c3 .cap .lg span{display:inline-flex;align-items:center;gap:6px}
+.c3 .cap i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.c3 .steps{padding:0 40px 0 14px}
+.c3 .step{min-height:620px;display:flex;align-items:center;opacity:.28;transition:opacity .35s}
+.c3 .step.on{opacity:1}
+.c3 .step .in{background:#162741;border:1px solid #28405f;border-left:4px solid #f0b44c;border-radius:10px;padding:22px 24px}
+.c3 .step h4{font-family:"Source Serif 4",serif;font-size:27px;line-height:1.15;margin:4px 0 10px}
+.c3 .step p{margin:0 0 12px;color:#b6c4d8;line-height:1.55}
+.c3 .step ol{margin:0;padding:0;list-style:none;font-size:13.5px}
+.c3 .step li{display:flex;justify-content:space-between;border-top:1px solid #28405f;padding:5px 0;color:#d9e3f0}
+.c3 .step li span{color:#8aa0bd;font-variant-numeric:tabular-nums}
+.c3 .prog{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:9px;z-index:3}
+.c3 .prog i{width:9px;height:9px;border-radius:50%;background:#35506f;display:block;transition:.25s}
+.c3 .prog i.on{background:#f0b44c;transform:scale(1.35)}
+.c3 .end{padding:60px 56px;text-align:center;background:#0a1422}
+.c3 .end h4{font-family:"Source Serif 4",serif;font-size:32px;margin:0 0 8px}
+.c3 .end p{color:#8aa0bd;margin:0 0 18px}
+.c3 .end span{display:inline-block;background:#f0b44c;color:#0e1a2b;font-weight:700;padding:11px 22px;border-radius:999px}
+
+/* ===== 4 CONSTELLATION (scatter) ===== */
+.c4{background:#fbfbfd;color:#14213d}
+.c4 .pg{padding:26px 32px 22px}
+.c4 h3.t{font-family:"Source Serif 4",serif;font-size:29px;margin:0 0 4px;letter-spacing:-.01em}
+.c4 .st{margin:0 0 14px;color:#4b5775;max-width:720px}
+.c4 .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px}
+.c4 .ctl select{font:inherit;padding:5px 8px;border:1px solid #cdd3e0;border-radius:6px;background:#fff;color:#14213d}
+.c4 .pre{display:inline-block;padding:4px 12px;border-radius:999px;border:1px solid #cdd3e0;background:#fff;cursor:pointer;font-size:12.5px;color:#14213d}
+.c4 .pre.on{background:#14213d;color:#fff;border-color:#14213d}
+.c4 .g{display:grid;grid-template-columns:1fr 280px;gap:18px}
+@media(max-width:980px){.c4 .g{grid-template-columns:1fr}}
+.c4 svg{width:100%;height:auto;display:block;background:#fff;border:1px solid #e3e7f0;border-radius:10px}
+.c4 .side{background:#fff;border:1px solid #e3e7f0;border-radius:10px;padding:16px;font-size:13px;align-self:start}
+.c4 .side h4{font-family:"Source Serif 4",serif;font-size:22px;margin:0 0 4px}
+.c4 .side .r{display:grid;grid-template-columns:78px 1fr 28px;gap:6px;align-items:center;margin:6px 0;font-size:12px}
+.c4 .side .r s{height:7px;background:#e8ebf3;border-radius:4px;display:block;text-decoration:none;overflow:hidden}
+.c4 .side .r b{display:block;height:100%;background:#14213d}
+.c4 .lgd{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#4b5775}
+.c4 .lgd i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.c4 .insight{background:#eef2fb;border-radius:8px;padding:10px 12px;margin-top:12px;color:#33405f;font-size:12.5px}
+
+/* ===== 5 WORKBENCH (analyst dashboard) ===== */
+.c5{background:#eef1f4;color:#1b2430;font-size:13px}
+.c5 .app{display:grid;grid-template-columns:230px 1fr 290px;min-height:640px}
+@media(max-width:1000px){.c5 .app{grid-template-columns:1fr}}
+.c5 .rail{background:#fff;border-right:1px solid #dde2e8;padding:16px}
+.c5 .rail h5,.c5 .cmpp h5{margin:16px 0 8px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#6b7785}
+.c5 .rail h5:first-child{margin-top:0}
+.c5 .sl{margin:8px 0}
+.c5 .sl div{display:flex;justify-content:space-between;font-size:12.5px}
+.c5 .sl output{font-variant-numeric:tabular-nums;color:#6b7785}
+.c5 input[type=range]{width:100%;accent-color:#2b5cab}
+.c5 .main{padding:14px 16px;min-width:0}
+.c5 .main h3{margin:0 0 2px;font-size:17px}
+.c5 .main .sub{color:#6b7785;margin:0 0 10px;font-size:12.5px}
+.c5 .mx{background:#fff;border:1px solid #dde2e8;border-radius:8px;max-height:560px;overflow:auto}
+.c5 table{border-collapse:separate;border-spacing:0;font-size:12px}
+.c5 th{position:sticky;top:0;background:#fff;z-index:2;font-weight:600;color:#44505e;padding:0 1px 4px}
+.c5 th.dh{top:0;text-align:left;padding:6px 4px 4px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid}
+.c5 th.ch{top:27px;font-size:10px;font-weight:600;color:#6b7785;text-align:center;width:22px;min-width:22px}
+.c5 td{padding:1px;height:22px}
+.c5 td.nm{position:sticky;left:0;background:#fff;padding:0 8px;white-space:nowrap;min-width:136px;border-right:1px solid #eef0f3;z-index:1}
+.c5 td.ov{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;padding:0 8px;min-width:38px}
+.c5 th.hc{position:sticky;left:0;z-index:3;text-align:left;padding:6px 8px;top:0}
+.c5 td .ce{display:flex;align-items:center;justify-content:center;width:21px;height:19px;border-radius:3px;font-size:10px;font-weight:600}
+.c5 tr.rw{cursor:pointer}
+.c5 tr.rw:hover td.nm{background:#f3f6fa}
+.c5 tr.sa td.nm{background:#e3edfb;box-shadow:inset 3px 0 #2b5cab}
+.c5 tr.sb td.nm{background:#fdebdd;box-shadow:inset 3px 0 #d2641a}
+.c5 .cmpp{background:#fff;border-left:1px solid #dde2e8;padding:16px}
+.c5 .who{display:flex;gap:8px;align-items:center;margin:6px 0 4px}
+.c5 .who b{width:18px;height:18px;border-radius:4px;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+.c5 .who span{font-weight:600;font-size:14px}
+.c5 .pair{margin:9px 0}
+.c5 .pair div.l{font-size:12px;color:#44505e;display:flex;justify-content:space-between}
+.c5 .pb{height:6px;border-radius:3px;background:#edf0f4;margin-top:3px;overflow:hidden}
+.c5 .pb span{display:block;height:100%}
+.c5 .diff{margin-top:10px;font-size:12px;color:#44505e;border-top:1px solid #e6e9ee;padding-top:8px}
+.c5 .diff li{margin:3px 0}
+.c5 button{font:inherit;font-size:12px;border:1px solid #cfd6de;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.c5 label.ck{display:flex;gap:6px;align-items:center;font-size:12.5px;margin:6px 0}
+</style>
+</head>
+<body>
+<div class="top"><b>AI Middle Powers · 5 design directions</b>
+  <a href="#d1">1 The Atlas</a><a href="#d2">2 Country Passport</a><a href="#d3">3 The Long Read</a><a href="#d4">4 Constellation</a><a href="#d5">5 Workbench</a><a href="#rec">Recommendation</a>
+</div>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>Five ways the explorer could look and work</h1>
+    <p>Every mockup below is live and uses the project's real data (80 test-scored countries, the major power pilot, the current tier rules and colours), so you can click around. They are design sketches, not replacements: nothing in the main site has been changed.</p>
+    <p>Fixed in all five: tier colours stay the colour-blind-checked set and are always paired with a text label, and the scores are still shown as 0–3 team judgements, never as verified findings.</p>
+    <div class="cmp">
+      <a href="#d1"><small>Direction 1</small><b>The Atlas</b><span>Map first, chart-tool feel. Familiar, fastest to build.</span></a>
+      <a href="#d2"><small>Direction 2</small><b>Country Passport</b><span>Search a country, get its profile. Answers "where does X sit?"</span></a>
+      <a href="#d3"><small>Direction 3</small><b>The Long Read</b><span>Scroll-driven story that builds the framework on a map.</span></a>
+      <a href="#d4"><small>Direction 4</small><b>Constellation</b><span>Countries as dots on two axes. Shows "specialist" middle powers.</span></a>
+      <a href="#d5"><small>Direction 5</small><b>Workbench</b><span>Heat-map matrix, live weights, side-by-side compare.</span></a>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <section class="concept" id="d1">
+    <div class="brief">
+      <div><div class="num">Direction 1</div><h2>The Atlas</h2>
+        <p>One big choropleth with the chart-tool conventions people already know: Map / Table / Chart tabs, a binned legend with counts, a timeline slider, and a Sources, Download, Share, Cite footer. Clicking a country opens a small callout rather than a whole side panel.</p></div>
+      <dl><dt>Inspired by</dt><dd>Our World in Data grapher: tabs, discrete legend bins, timeline, citation footer</dd>
+        <dt>Best for</dt><dd>Researchers and journalists who want a quick answer and something citeable</dd>
+        <dt>Trade-off</dt><dd>The map can only show one thing at a time, and small states are hard to see</dd>
+        <dt>Effort</dt><dd>Low. Mostly a restyle of what exists, plus a Table view and cite/download buttons</dd></dl>
+    </div>
+    <div class="frame c1"><div class="chrome"><i></i><i></i><i></i><span>aimiddlepowers.org / explorer</span></div>
+      <div class="pg">
+        <h3 class="t">Where do countries sit on AI power?</h3>
+        <p class="st">Tier of each country under the AI middle-power framework. Scores are the research team's 0–3 judgements for a 80-country test set, not sourced data.</p>
+        <div class="bar"><label for="c1sel"><b>Show</b></label><select id="c1sel"></select></div>
+        <div class="tabs"><button class="on" data-p="map">Map</button><button data-p="table">Table</button><button data-p="chart">Chart</button></div>
+        <div class="pnl on" id="c1map"><div class="mapbox"><svg id="c1svg"></svg><div class="pop" id="c1pop" hidden></div></div>
+          <div class="leg" id="c1leg"></div>
+          <div class="tl"><button disabled>▶</button><input type="range" min="2026" max="2026" value="2026" disabled><b>2026</b><span>More years once scores are replaced with sourced data</span></div></div>
+        <div class="pnl" id="c1table"><div class="tw"><table id="c1tbl"></table></div></div>
+        <div class="pnl" id="c1chart"><svg id="c1bars" style="width:100%"></svg></div>
+        <div class="foot"><div><b>Data source:</b> BASE Fellowship research team judgements, 2026 · <b>Licence:</b> CC BY</div><div class="acts"><span>Download</span><span>Share</span><span>Cite</span></div></div>
+      </div></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="concept" id="d2">
+    <div class="brief">
+      <div><div class="num">Direction 2</div><h2>Country Passport</h2>
+        <p>Starts from the question the platform exists to answer: "where does this country sit?" A search box leads to a one-page profile with tier stamp, a five-axis radar, strongest levers, biggest gaps and closest peers. It also designs the empty state for the countries we have not scored yet.</p></div>
+      <dl><dt>Inspired by</dt><dd>Country profile pages in indexes such as Carnegie's AI surveillance feature, plus Wikipedia-style "look up anything" search</dd>
+        <dt>Best for</dt><dd>Anyone arriving with one country in mind, and for sharing a single link per country</dd>
+        <dt>Trade-off</dt><dd>Weak for browsing the whole field. Pairs well with the map as the landing page</dd>
+        <dt>Effort</dt><dd>Medium. A profile template and a search index. Peers and gaps come free from the scores</dd></dl>
+    </div>
+    <div class="frame c2"><div class="chrome"><i></i><i></i><i></i><span>aimiddlepowers.org / country / <span id="c2url" style="margin:0;padding:0;background:none"></span></span></div>
+      <div class="hero"><div class="eb">AI Middle Powers · Country profiles</div>
+        <h3 class="t">How does a country position itself in AI?</h3>
+        <div class="sb"><input id="c2q" placeholder="Search a country, for example Kenya or South Korea" autocomplete="off"><div class="sug" id="c2sug"></div></div>
+        <div class="quick">Try: <span id="c2quick"></span></div></div>
+      <div id="c2out"></div></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="concept" id="d3">
+    <div class="brief">
+      <div><div class="num">Direction 3</div><h2>The Long Read</h2>
+        <p>A scroll-driven feature. A dark editorial opening, then a sticky map that re-colours as each step introduces one dimension of the framework, and ends on the tier map and a call to explore the data. Scroll inside the frame below.</p></div>
+      <dl><dt>Inspired by</dt><dd>Carnegie's AI global surveillance feature: a narrative page with the data embedded in the story, rather than a dashboard</dd>
+        <dt>Best for</dt><dd>Launch, press, and first-time visitors who need the framework explained before the data makes sense</dd>
+        <dt>Trade-off</dt><dd>Slow for repeat users, so keep the explorer one click away. Needs real editorial copy</dd>
+        <dt>Effort</dt><dd>Medium. Content-heavy rather than code-heavy. The map and scores already exist</dd></dl>
+    </div>
+    <div class="frame c3"><div class="chrome"><i></i><i></i><i></i><span>aimiddlepowers.org / the-long-read</span></div>
+      <div class="scroller" id="c3sc">
+        <div class="hero"><div class="k">BASE Fellowship · AI governance</div>
+          <h3>Who counts as an AI middle power?</h3>
+          <p>Not the United States or China, but with enough economic weight, compute, diplomatic leverage and governance capacity to shape how AI is governed. We test 80 countries against 20 criteria.</p>
+          <div class="nums"><div><b>80</b><span>countries scored</span></div><div><b>5</b><span>dimensions</span></div><div><b>20</b><span>criteria</span></div><div><b id="c3n">0</b><span>strong middle powers</span></div></div>
+          <div class="cue">Scroll ↓</div></div>
+        <div class="story"><div class="stick"><div class="panel"><svg id="c3svg"></svg></div>
+            <div class="cap"><b id="c3cap"></b><div class="lg" id="c3lg"></div></div><div class="prog" id="c3prog"></div></div>
+          <div class="steps" id="c3steps"></div></div>
+        <div class="end"><h4>Now look up any country</h4><p>Open the explorer to search, compare and change the weights yourself.</p><span>Explore the data →</span></div>
+      </div></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="concept" id="d4">
+    <div class="brief">
+      <div><div class="num">Direction 4</div><h2>Constellation</h2>
+        <p>Every country is a dot; the reader picks any two dimensions as axes. This makes the team's "specialist middle power" finding visible (high compute but low diplomacy, or the reverse) and shows where the tier cut-offs bite. Click a dot to see its profile and lookalikes.</p></div>
+      <dl><dt>Inspired by</dt><dd>Our World in Data's scatter and bubble charts, with Carnegie-style annotated callouts</dd>
+        <dt>Best for</dt><dd>Analysis and the Findings tab: it shows patterns that a ranked list or map hides</dd>
+        <dt>Trade-off</dt><dd>Less geographic. Needs good labelling so 80 dots do not become a blur</dd>
+        <dt>Effort</dt><dd>Medium. A d3 scatter with collision handling, axis pickers and presets</dd></dl>
+    </div>
+    <div class="frame c4"><div class="chrome"><i></i><i></i><i></i><span>aimiddlepowers.org / constellation</span></div>
+      <div class="pg"><h3 class="t">Strong on one thing, weak on another</h3>
+        <p class="st">Each dot is a country. Dot size is the overall score; colour is the tier. Dashed lines mark the strong-middle cut-off (55).</p>
+        <div class="ctl"><span id="c4pre"></span><span style="flex:1"></span><label>X <select id="c4x"></select></label><label>Y <select id="c4y"></select></label></div>
+        <div class="g"><div><svg id="c4svg"></svg><div class="lgd" id="c4lg"></div></div>
+          <div class="side" id="c4side"></div></div></div></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="concept" id="d5">
+    <div class="brief">
+      <div><div class="num">Direction 5</div><h2>The Workbench</h2>
+        <p>A dense analyst view. The full country-by-criterion heat-map is the main object; weights and cut-offs on the left re-rank everything live, and two clicked rows open a side-by-side comparison. It speaks directly to the open decisions on weighting and cut-offs.</p></div>
+      <dl><dt>Inspired by</dt><dd>The sortable index table in Carnegie's feature, and OWID's Table tab</dd>
+        <dt>Best for</dt><dd>The team, Erik and expert reviewers testing weightings and the "compare two countries" feature</dd>
+        <dt>Trade-off</dt><dd>Intimidating for a general audience, so keep it behind an "Analyst view" tab</dd>
+        <dt>Effort</dt><dd>Medium-high. Heat-map, compare panel and live controls, but no new data</dd></dl>
+    </div>
+    <div class="frame c5"><div class="chrome"><i></i><i></i><i></i><span>aimiddlepowers.org / workbench</span></div>
+      <div class="app"><div class="rail" id="c5rail"></div>
+        <div class="main"><h3>Score matrix</h3><p class="sub">Rows re-rank as you change weights. Cells are the 0–3 team judgements. Click two rows to compare them.</p><div class="mx" id="c5mx"></div></div>
+        <div class="cmpp" id="c5cmp"></div></div></div>
+  </section>
+
+  <div class="rec" id="rec">
+    <h2>My recommendation: combine, don't pick one</h2>
+    <p style="margin:0;color:var(--ink2)">The five directions answer different questions, so they work better as layers of one site than as alternatives.</p>
+    <ol>
+      <li><b>Home = Direction 1 (Atlas)</b>, because it is the quickest to build and the most familiar to people who use chart tools.</li>
+      <li><b>Country page = Direction 2 (Passport)</b>, opened from a map click or the search box. It is the view that serves "any country in the world", including a clear "not yet assessed" state.</li>
+      <li><b>Analyst tab = Direction 5 (Workbench)</b>, with the Constellation as a second view on the Findings tab. These carry the weighting and compare-two-countries features on your planned list.</li>
+      <li><b>Launch piece = Direction 3 (Long Read)</b>, built last, once you have decided the cut-offs and weights, since the narrative locks in what the tiers mean.</li>
+    </ol>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="../data/world-110m.js"></script>
+<script src="../data/major-power.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/major.js"></script>
+<script>
+/* ===== shared model: mirrors js/app.js (equal weights, cut-offs 55/30, A5 off) ===== */
+const TIERS=[{id:4,name:"Major power",short:"Major",hex:"#6b2d8f"},{id:3,name:"Emerging major power",short:"Emerging",hex:"#c98000"},{id:2,name:"Strong middle power",short:"Strong",hex:"#0c4815"},{id:1,name:"Weak middle power",short:"Weak",hex:"#4f83ce"},{id:0,name:"Not a middle power",short:"Not middle",hex:"#33c0c7"}];
+const tierOf=id=>TIERS.find(t=>t.id===id);
+const CRIT=DIMENSIONS.flatMap(d=>d.criteria.map((cr,i)=>({...cr,d:d.id,i})));
+const byName=Object.fromEntries(COUNTRIES.map(c=>[c.name,c]));
+const S={thr:{strong:55,weak:30},w:{A:1,B:1,C:1,D:1,E:1},a5:false};
+function compute(){
+  COUNTRIES.forEach(c=>{
+    c.dim={};
+    DIMENSIONS.forEach(d=>{
+      const v=d.criteria.map((cr,i)=>(cr.proposed&&!S.a5)?null:c.s[d.id][i]).filter(x=>x!==null);
+      c.dim[d.id]=Math.round(v.reduce((a,b)=>a+b,0)/v.length/3*100);
+    });
+    const ws=DIMENSIONS.reduce((a,d)=>a+S.w[d.id],0)||1;
+    c.overall=Math.round(DIMENSIONS.reduce((a,d)=>a+c.dim[d.id]*S.w[d.id],0)/ws);
+    c.major=MAJOR_PILOT[c.name]?majorTest(MAJOR_PILOT[c.name]):null;
+    c.tier=c.major&&c.major.isMajor?4:c.major&&c.major.isEmerging?3:c.overall>=S.thr.strong?2:c.overall>=S.thr.weak?1:0;
+  });
+}
+compute();
+const tip=document.getElementById("tip");
+const showTip=(e,html)=>{tip.innerHTML=html;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+14,innerWidth-250)+"px";tip.style.top=(e.clientY+14)+"px"};
+const hideTip=()=>tip.style.opacity=0;
+const tpill=c=>`<span class="tp"><i style="background:${tierOf(c.tier).hex}"></i>${tierOf(c.tier).name}</span>`;
+const FEATS=topojson.feature(WORLD,WORLD.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
+function makeMap(sel,o={}){
+  const svg=d3.select(sel).attr("viewBox","0 0 960 500");
+  const proj=d3.geoNaturalEarth1().fitExtent([[5,5],[955,495]],{type:"Sphere"});
+  const path=d3.geoPath(proj), land=o.land||"#e6e3dc";
+  if(o.sea) svg.append("path").attr("d",path({type:"Sphere"})).attr("fill",o.sea);
+  const paths=svg.append("g").selectAll("path").data(FEATS).join("path").attr("d",path).attr("stroke",o.stroke||"#fff").attr("stroke-width",.5).attr("fill",land);
+  const mk=svg.append("g").selectAll("circle").data(COUNTRIES.filter(c=>c.marker)).join("circle").attr("r",5).attr("cx",c=>proj(c.marker)[0]).attr("cy",c=>proj(c.marker)[1]).attr("stroke",o.stroke||"#fff").attr("stroke-width",1.5);
+  const cOf=f=>byName[f.properties.name];
+  const hit=paths.filter(f=>cOf(f)).style("cursor",o.onSelect?"pointer":"default");
+  const allHit=hit.merge(mk);
+  const cd=d=>d.properties?cOf(d):d;
+  allHit.on("mousemove",(e,d)=>{const c=cd(d);showTip(e,o.tipHtml?o.tipHtml(c):`<b>${c.label}</b>`)}).on("mouseleave",hideTip).on("click",(e,d)=>o.onSelect&&o.onSelect(cd(d)));
+  return {fill(fn){paths.attr("fill",f=>{const c=cOf(f);return c?fn(c):land});mk.attr("fill",c=>fn(c))},paths,mk};
+}
+const SEQ=d3.scaleQuantize().domain([0,100]).range(["#cde2fb","#86b6ef","#3987e5","#1c5cab","#0d366b"]);
+const SEQ_LBL=["0–20","21–40","41–60","61–80","81–100"];
+const dimName=id=>DIMENSIONS.find(d=>d.id===id);
+
+/* ===== 1 ATLAS ===== */
+(function(){
+  const sel=document.getElementById("c1sel");
+  sel.innerHTML=`<option value="tier">Overall tier</option>`+DIMENSIONS.map(d=>`<option value="${d.id}">${d.id}. ${d.name}</option>`).join("");
+  const pop=document.getElementById("c1pop");
+  const fillFn=c=>sel.value==="tier"?tierOf(c.tier).hex:SEQ(c.dim[sel.value]);
+  const m=makeMap("#c1svg",{land:"#ecebe6",stroke:"#fff",
+    tipHtml:c=>sel.value==="tier"?`<b>${c.label}</b><br>${tierOf(c.tier).name} · overall ${c.overall}`:`<b>${c.label}</b><br>${dimName(sel.value).short}: ${c.dim[sel.value]}`,
+    onSelect:c=>{pop.hidden=false;pop.innerHTML=`<h4>${c.label}</h4><div style="margin:4px 0 6px">${tpill(c)} <span style="color:#777">overall ${c.overall}</span></div>`+DIMENSIONS.map(d=>`<div class="r"><span>${d.short}</span><div style="background:#eef1f5"><b style="width:${c.dim[d.id]}%"></b></div><span>${c.dim[d.id]}</span></div>`).join("")+`<div style="margin-top:8px;color:#1d3d63;font-weight:600">Open full profile →</div>`}});
+  function legend(){
+    const lg=document.getElementById("c1leg");
+    lg.innerHTML=sel.value==="tier"
+      ?TIERS.map(t=>`<span><i style="background:${t.hex}"></i>${t.name} <em>${COUNTRIES.filter(c=>c.tier===t.id).length}</em></span>`).join("")+`<span><i style="background:#ecebe6"></i>Not yet assessed</span>`
+      :SEQ.range().map((h,i)=>`<span><i style="background:${h}"></i>${SEQ_LBL[i]}</span>`).join("")+`<span><i style="background:#ecebe6"></i>Not yet assessed</span>`;
+  }
+  function render(){m.fill(fillFn);legend();table();chart()}
+  sel.onchange=render;
+  function table(){
+    const rows=[...COUNTRIES].sort((a,b)=>b.overall-a.overall).map((c,i)=>`<tr><td>${i+1}</td><td><b>${c.label}</b></td><td>${tpill(c)}</td><td><span class="mini" style="width:${c.overall*1.4}px"></span>${c.overall}</td></tr>`).join("");
+    document.getElementById("c1tbl").innerHTML=`<thead><tr><th>#</th><th>Country</th><th>Tier</th><th>Overall score</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+  function chart(){
+    const top=[...COUNTRIES].sort((a,b)=>b.overall-a.overall).slice(0,22),w=900,rh=22,h=top.length*rh+14;
+    const x=d3.scaleLinear([0,100],[150,w-50]);
+    d3.select("#c1bars").attr("viewBox",`0 0 ${w} ${h}`).html(`<line x1="${x(55)}" x2="${x(55)}" y1="0" y2="${h}" stroke="#999" stroke-dasharray="3 3"/><text x="${x(55)+4}" y="10" font-size="10" fill="#777">strong cut-off 55</text>`+top.map((c,i)=>`<text x="140" y="${i*rh+24}" text-anchor="end" font-size="12" fill="#333">${c.label}</text><rect x="${x(0)}" y="${i*rh+12}" width="${x(c.overall)-x(0)}" height="15" fill="${tierOf(c.tier).hex}"/><text x="${x(c.overall)+6}" y="${i*rh+24}" font-size="11" fill="#555">${c.overall}</text>`).join(""));
+  }
+  document.querySelectorAll(".c1 .tabs button").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".c1 .tabs button").forEach(x=>x.classList.toggle("on",x===b));
+    document.querySelectorAll(".c1 .pnl").forEach(p=>p.classList.toggle("on",p.id==="c1"+b.dataset.p));
+  });
+  render();
+})();
+
+/* ===== 2 PASSPORT ===== */
+(function(){
+  const q=document.getElementById("c2q"),sug=document.getElementById("c2sug"),out=document.getElementById("c2out"),url=document.getElementById("c2url");
+  const quick=["Kenya","South Korea","Singapore","Brazil","United Arab Emirates","Peru"];
+  document.getElementById("c2quick").innerHTML=quick.map(n=>`<a data-n="${n}">${(byName[n]||{label:n}).label}</a>`).join("");
+  const critOn=CRIT.filter(c=>!c.proposed);
+  function radar(c){
+    const R=118,cx=170,cy=150,ang=i=>-Math.PI/2+i*2*Math.PI/5,pt=(i,v)=>[cx+Math.cos(ang(i))*R*v/100,cy+Math.sin(ang(i))*R*v/100];
+    const ring=v=>DIMENSIONS.map((_,i)=>pt(i,v).join(",")).join(" ");
+    const poly=DIMENSIONS.map((d,i)=>pt(i,c.dim[d.id]).join(",")).join(" ");
+    const hex=tierOf(c.tier).hex;
+    return `<svg viewBox="0 0 340 310" style="width:100%;max-width:380px"><polygon points="${ring(100)}" fill="#faf5ea" stroke="#d9ccb5"/><polygon points="${ring(55)}" fill="none" stroke="#9a5b36" stroke-dasharray="4 3"/><polygon points="${ring(30)}" fill="none" stroke="#b8a98f" stroke-dasharray="2 3"/>`
+      +DIMENSIONS.map((d,i)=>`<line x1="${cx}" y1="${cy}" x2="${pt(i,100)[0]}" y2="${pt(i,100)[1]}" stroke="#e3d8c5"/>`).join("")
+      +`<polygon points="${poly}" fill="${hex}" fill-opacity=".22" stroke="${hex}" stroke-width="2.5" stroke-linejoin="round"/>`
+      +DIMENSIONS.map((d,i)=>{const p=pt(i,c.dim[d.id]),l=pt(i,128);return `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="${hex}"/><text x="${l[0]}" y="${l[1]}" text-anchor="middle" font-size="12" font-weight="600" fill="#4b3e2e">${d.short}</text><text x="${l[0]}" y="${l[1]+13}" text-anchor="middle" font-size="11" fill="#8d7f6a">${c.dim[d.id]}</text>`}).join("")
+      +`<text x="${pt(0,55)[0]+5}" y="${pt(0,55)[1]+3}" font-size="9.5" fill="#9a5b36">55</text><text x="${pt(0,30)[0]+5}" y="${pt(0,30)[1]+3}" font-size="9.5" fill="#8d7f6a">30</text></svg>`;
+  }
+  const say={4:"Passes the major power test: sets the frontier rather than working within it.",3:"On the major power watchlist: close to the major power level on many criteria.",2:"Holds enough combined weight to shape how AI is governed, without setting the frontier.",1:"Has some levers, but they are thin or concentrated in one area.",0:"Few of the levers that give a state influence over AI governance, on the current scores."};
+  function show(name){
+    const c=byName[name];url.textContent=(c?c.label:name).toLowerCase().replace(/\s+/g,"-");
+    if(!c){out.innerHTML=`<div class="empty"><h4>${name} has not been assessed yet</h4><p style="color:#7c6e58;max-width:480px;margin:0 auto">The test set covers 80 countries chosen by judgement. Tell us why ${name} should be added and where the evidence is.</p><button>Suggest evidence for ${name}</button></div>`;return}
+    const sc=critOn.map(k=>({...k,v:c.s[k.d][k.i]}));
+    const top=[...sc].sort((a,b)=>b.v-a.v).slice(0,4),low=[...sc].sort((a,b)=>a.v-b.v).slice(0,4);
+    const peers=COUNTRIES.filter(x=>x!==c).map(x=>({x,d:Math.hypot(...DIMENSIONS.map(dd=>x.dim[dd.id]-c.dim[dd.id]))})).sort((a,b)=>a.d-b.d).slice(0,6);
+    const dots=v=>"●".repeat(v)+"○".repeat(3-v);
+    out.innerHTML=`<div class="prof"><div><h4 class="nm">${c.label}</h4><div class="mt">${c.region} · test group: ${c.group}</div>
+      <div class="stamp" style="color:${tierOf(c.tier).hex}">${tierOf(c.tier).name}</div>
+      <div class="big">${c.overall}<small> / 100 overall</small></div><p class="say">${say[c.tier]}</p>
+      ${c.major?`<p style="font-size:12.5px;color:#8d7f6a;margin:10px 0 0">Major power test: ${c.major.firm} of ${c.major.total} criteria firmly at the major level (${c.major.firm}–${c.major.withBorderline} with borderline).</p>`:""}</div>
+      <div style="text-align:center">${radar(c)}<div style="font-size:11.5px;color:#8d7f6a">Dashed rings: strong cut-off (55) and weak cut-off (30)</div></div>
+      <div class="cols3"><div><h5>Strongest levers</h5>${top.map(k=>`<div class="lv"><b style="font-weight:500">${k.id} ${k.name}</b><span>${dots(k.v)}</span></div>`).join("")}</div>
+        <div><h5>Biggest gaps</h5>${low.map(k=>`<div class="lv"><b style="font-weight:500">${k.id} ${k.name}</b><span>${dots(k.v)}</span></div>`).join("")}</div>
+        <div><h5>Closest peers</h5>${peers.map(p=>`<span class="pe" data-n="${p.x.name}">${p.x.label}</span>`).join("")}</div></div>
+      <div class="src">Scores are 0–3 research-team judgements, not sourced data. Sources and last-updated dates per score are planned. <u>Compare with another country</u> · <u>Copy link</u> · <u>Suggest evidence</u></div></div>`;
+    out.querySelectorAll(".pe").forEach(e=>e.onclick=()=>show(e.dataset.n));
+  }
+  function suggest(){
+    const v=q.value.trim().toLowerCase();
+    const m=v?COUNTRIES.filter(c=>c.label.toLowerCase().includes(v)).slice(0,6):[];
+    sug.style.display=v?"block":"none";
+    sug.innerHTML=m.map(c=>`<div data-n="${c.name}">${c.label}<small>${c.region}</small></div>`).join("")+(m.length?"":`<div data-n="${q.value.trim()}">${q.value.trim()}<small>not assessed yet</small></div>`);
+    sug.querySelectorAll("div").forEach(d=>d.onclick=()=>{show(d.dataset.n);sug.style.display="none";q.value=""});
+  }
+  q.oninput=suggest;
+  q.onkeydown=e=>{if(e.key==="Enter"){const d=sug.querySelector("div");if(d)d.click()}};
+  document.querySelectorAll("#c2quick a").forEach(a=>a.onclick=()=>show(a.dataset.n));
+  show("Kenya");
+})();
+
+/* ===== 3 LONG READ ===== */
+(function(){
+  document.getElementById("c3n").textContent=COUNTRIES.filter(c=>c.tier===2).length;
+  const m=makeMap("#c3svg",{land:"#dcd6c8",stroke:"#f1ede4"});
+  const dimStep=(id,title,txt)=>({id,title,txt,fill:c=>SEQ(c.dim[id]),cap:dimName(id).name,leg:SEQ.range().map((h,i)=>[h,SEQ_LBL[i]]),list:[...COUNTRIES].sort((a,b)=>b.dim[id]-a.dim[id]).slice(0,5).map(c=>[c.label,c.dim[id]])});
+  const steps=[
+    {id:"all",title:"Eighty countries, five lenses",txt:"No single number captures influence over AI. We look through five lenses and then combine them. Scroll to see each one.",fill:()=> "#7c8ba3",cap:"The 80-country test set",leg:[["#7c8ba3","Scored"],["#dcd6c8","Not yet assessed"]],list:null},
+    dimStep("A","Money and people","Economic size, income, talent and the digital market. Large economies start with an advantage, but size alone does not make a middle power."),
+    dimStep("B","Chips, data centres and capital","Compute capacity is concentrated in a few places. Specialists such as Taiwan and the Netherlands matter far beyond their size."),
+    dimStep("C","Who gets heard","Seats at the table, regional leadership and a record of convening on AI. This is where many mid-sized states punch above their weight."),
+    dimStep("D","Security weight","Nuclear status, defence technology and arms-control experience. It lifts some countries well above their AI capacity."),
+    dimStep("E","Rules and institutions","National strategies, safety institutes and participation in international AI agreements."),
+    {id:"tier",title:"Putting it together",txt:"Nine actors first take the major power test. Everyone else is placed by their overall score. These tiers rest on team judgements and will change as real data replaces them.",fill:c=>tierOf(c.tier).hex,cap:"Overall tier",leg:TIERS.map(t=>[t.hex,t.short]),list:TIERS.map(t=>[t.name,COUNTRIES.filter(c=>c.tier===t.id).length])}
+  ];
+  const host=document.getElementById("c3steps"),prog=document.getElementById("c3prog");
+  host.innerHTML=steps.map((s,i)=>`<div class="step ${i===0?"on":""}" data-i="${i}"><div class="in"><div class="k">${i===0?"The idea":i<6?"Lens "+i+" of 5":"The result"}</div><h4>${s.title}</h4><p>${s.txt}</p>${s.list?`<ol>${s.list.map(r=>`<li>${r[0]}<span>${r[1]}</span></li>`).join("")}</ol>`:""}</div></div>`).join("");
+  prog.innerHTML=steps.map((_,i)=>`<i class="${i===0?"on":""}"></i>`).join("");
+  function go(i){
+    const s=steps[i];m.fill(s.fill);
+    document.getElementById("c3cap").textContent=s.cap;
+    document.getElementById("c3lg").innerHTML=s.leg.map(l=>`<span><i style="background:${l[0]}"></i>${l[1]}</span>`).join("");
+    host.querySelectorAll(".step").forEach((e,j)=>e.classList.toggle("on",j===i));
+    prog.querySelectorAll("i").forEach((e,j)=>e.classList.toggle("on",j===i));
+  }
+  go(0);
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)go(+e.target.dataset.i)}),{root:document.getElementById("c3sc"),threshold:.55});
+  host.querySelectorAll(".step").forEach(e=>io.observe(e));
+})();
+
+/* ===== 4 CONSTELLATION ===== */
+(function(){
+  const W=900,H=540,M={l:56,r:20,t:16,b:50};
+  const svg=d3.select("#c4svg").attr("viewBox",`0 0 ${W} ${H}`);
+  const xs=document.getElementById("c4x"),ys=document.getElementById("c4y"),side=document.getElementById("c4side");
+  const opts=DIMENSIONS.map(d=>`<option value="${d.id}">${d.short}</option>`).join("")+`<option value="overall">Overall score</option>`;
+  xs.innerHTML=ys.innerHTML=opts;
+  const presets=[["Specialists","B","C"],["Hard vs soft power","D","E"],["Economy vs AI","A","B"]];
+  const preHost=document.getElementById("c4pre");
+  preHost.innerHTML=presets.map((p,i)=>`<span class="pre" data-i="${i}">${p[0]}</span> `).join("");
+  document.getElementById("c4lg").innerHTML=TIERS.map(t=>`<span><i style="background:${t.hex}"></i>${t.short}</span>`).join("")+`<span style="color:#8a94ad">Larger dot = higher overall score</span>`;
+  const val=(c,k)=>k==="overall"?c.overall:c.dim[k];
+  const notable=new Set(["United States of America","China","Taiwan","Netherlands","South Korea","Singapore","India","Kenya","Rwanda","Chile","Russia","France","United Kingdom","Germany","Japan","United Arab Emirates","Dem. Rep. Congo","Nigeria","Pakistan","Switzerland","Brazil"]);
+  let sel=byName["Taiwan"];
+  const nodes=COUNTRIES.map(c=>({c,x:W/2,y:H/2,r:4.5+c.overall/100*8}));
+  const gx=svg.append("g"),gl=svg.append("g"),gd=svg.append("g"),gt=svg.append("g");
+  let first=true;
+  function layout(){
+    const x=d3.scaleLinear([0,100],[M.l,W-M.r]),y=d3.scaleLinear([0,100],[H-M.b,M.t]);
+    const xk=xs.value,yk=ys.value;
+    nodes.forEach(n=>{n.tx=x(val(n.c,xk));n.ty=y(val(n.c,yk));if(first){n.x=n.tx;n.y=n.ty}});
+    first=false;
+    const sim=d3.forceSimulation(nodes).force("x",d3.forceX(n=>n.tx).strength(.9)).force("y",d3.forceY(n=>n.ty).strength(.9)).force("c",d3.forceCollide(n=>n.r+1.2)).stop();
+    for(let i=0;i<220;i++)sim.tick();
+    const dn=dimName(xk),dy=dimName(yk);
+    const nm=k=>k==="overall"?"Overall score":dimName(k).name;
+    gx.html(`<g stroke="#eef0f6">${[0,25,50,75,100].map(v=>`<line x1="${x(v)}" x2="${x(v)}" y1="${M.t}" y2="${H-M.b}"/><line x1="${M.l}" x2="${W-M.r}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>
+      <line x1="${x(55)}" x2="${x(55)}" y1="${M.t}" y2="${H-M.b}" stroke="#14213d" stroke-opacity=".45" stroke-dasharray="5 4"/><line x1="${M.l}" x2="${W-M.r}" y1="${y(55)}" y2="${y(55)}" stroke="#14213d" stroke-opacity=".45" stroke-dasharray="5 4"/>
+      <text x="${W-M.r-6}" y="${M.t+14}" text-anchor="end" font-size="11" fill="#6a7694" font-weight="600">STRONG ON BOTH</text><text x="${W-M.r-6}" y="${H-M.b-8}" text-anchor="end" font-size="11" fill="#6a7694" font-weight="600">STRONG ${nm(xk).split(" ")[0].toUpperCase()}, WEAK ${nm(yk).split(" ")[0].toUpperCase()}</text><text x="${M.l+6}" y="${M.t+14}" font-size="11" fill="#6a7694" font-weight="600">STRONG ${nm(yk).split(" ")[0].toUpperCase()}, WEAK ${nm(xk).split(" ")[0].toUpperCase()}</text>
+      ${[0,25,50,75,100].map(v=>`<text x="${x(v)}" y="${H-M.b+16}" text-anchor="middle" font-size="11" fill="#6a7694">${v}</text><text x="${M.l-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#6a7694">${v}</text>`).join("")}
+      <text x="${(M.l+W-M.r)/2}" y="${H-10}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#14213d">${nm(xk)} →</text><text transform="translate(14,${(M.t+H-M.b)/2}) rotate(-90)" text-anchor="middle" font-size="12.5" font-weight="600" fill="#14213d">${nm(yk)} →</text>`);
+    const dots=gd.selectAll("circle").data(nodes,n=>n.c.name).join("circle").attr("r",n=>n.r).attr("fill",n=>tierOf(n.c.tier).hex).attr("fill-opacity",.92).attr("stroke","#fff").attr("stroke-width",1.5).style("cursor","pointer")
+      .on("mousemove",(e,n)=>showTip(e,`<b>${n.c.label}</b><br>${tierOf(n.c.tier).name} · overall ${n.c.overall}<br>${nm(xk)}: ${val(n.c,xk)} · ${nm(yk)}: ${val(n.c,yk)}`)).on("mouseleave",hideTip).on("click",(e,n)=>{sel=n.c;draw()});
+    dots.transition().duration(700).attr("cx",n=>n.x).attr("cy",n=>n.y);
+    gl.selectAll("text").data(nodes.filter(n=>notable.has(n.c.name)),n=>n.c.name).join("text").attr("font-size",11).attr("font-weight",600).attr("fill","#14213d").attr("paint-order","stroke").attr("stroke","#fff").attr("stroke-width",3).attr("stroke-linejoin","round").attr("pointer-events","none").text(n=>n.c.label)
+      .transition().duration(700).attr("x",n=>n.x+n.r+3).attr("y",n=>n.y+4);
+    draw();
+  }
+  function draw(){
+    gt.selectAll("*").remove();
+    gd.selectAll("circle").attr("stroke",n=>n.c===sel?"#14213d":"#fff").attr("stroke-width",n=>n.c===sel?3:1.5);
+    const c=sel,xk=xs.value,yk=ys.value;
+    const peers=COUNTRIES.filter(o=>o!==c).map(o=>({o,d:Math.hypot(...DIMENSIONS.map(d=>o.dim[d.id]-c.dim[d.id]))})).sort((a,b)=>a.d-b.d).slice(0,4);
+    const diff=c.dim[xk==="overall"?"B":xk]-c.dim[yk==="overall"?"C":yk];
+    side.innerHTML=`<h4>${c.label}</h4><div>${tpill(c)}</div><div style="margin:10px 0 4px;color:#4b5775">Overall <b>${c.overall}</b> / 100</div>`+DIMENSIONS.map(d=>`<div class="r"><span>${d.short}</span><s><b style="width:${c.dim[d.id]}%"></b></s><span>${c.dim[d.id]}</span></div>`).join("")
+      +`<div style="margin-top:12px;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:#6a7694">LOOKALIKES</div><div>${peers.map(p=>`<span class="pre" data-n="${p.o.name}" style="margin:3px 3px 0 0">${p.o.label}</span>`).join("")}</div>`
+      +(Math.abs(diff)>=40?`<div class="insight"><b>Specialist profile.</b> ${c.label} is ${diff>0?"much stronger on "+nm2(xk)+" than "+nm2(yk):"much stronger on "+nm2(yk)+" than "+nm2(xk)}.</div>`:"");
+    side.querySelectorAll(".pre").forEach(e=>e.onclick=()=>{sel=byName[e.dataset.n];draw()});
+  }
+  const nm2=k=>k==="overall"?"overall":dimName(k).short.toLowerCase();
+  preHost.querySelectorAll(".pre").forEach(e=>e.onclick=()=>{const p=presets[e.dataset.i];xs.value=p[1];ys.value=p[2];setPre();layout()});
+  function setPre(){preHost.querySelectorAll(".pre").forEach(e=>{const p=presets[e.dataset.i];e.classList.toggle("on",p[1]===xs.value&&p[2]===ys.value)})}
+  xs.onchange=ys.onchange=()=>{setPre();layout()};
+  xs.value="B";ys.value="C";setPre();layout();
+})();
+
+/* ===== 5 WORKBENCH ===== */
+(function(){
+  const rail=document.getElementById("c5rail"),mx=document.getElementById("c5mx"),cmp=document.getElementById("c5cmp");
+  let A=byName["India"],B=byName["Brazil"],nextIsA=false;
+  rail.innerHTML=`<h5>Dimension weights</h5>`+DIMENSIONS.map(d=>`<div class="sl"><div><span>${d.id}. ${d.short}</span><output id="o${d.id}">1.0</output></div><input type="range" min="0" max="3" step=".5" value="1" data-w="${d.id}"></div>`).join("")
+    +`<h5>Tier cut-offs</h5><div class="sl"><div><span>Strong middle ≥</span><output id="oS">55</output></div><input type="range" min="30" max="90" step="1" value="55" data-t="strong"></div><div class="sl"><div><span>Weak middle ≥</span><output id="oW">30</output></div><input type="range" min="5" max="50" step="1" value="30" data-t="weak"></div>`
+    +`<h5>Criteria</h5><label class="ck"><input type="checkbox" id="a5"> Include A5 labour &amp; data supply (proposed)</label><button id="rs" style="margin-top:8px">Reset</button>`
+    +`<h5>Tier counts</h5><div id="cnt"></div><p style="font-size:11.5px;color:#6b7785;margin-top:10px">Pilot major power results are fixed. Weights and cut-offs only move the middle-power tiers.</p>`;
+  rail.querySelectorAll("[data-w]").forEach(i=>i.oninput=()=>{S.w[i.dataset.w]=+i.value;document.getElementById("o"+i.dataset.w).textContent=(+i.value).toFixed(1);refresh()});
+  rail.querySelectorAll("[data-t]").forEach(i=>i.oninput=()=>{S.thr[i.dataset.t]=+i.value;document.getElementById(i.dataset.t==="strong"?"oS":"oW").textContent=i.value;refresh()});
+  document.getElementById("a5").onchange=e=>{S.a5=e.target.checked;refresh()};
+  document.getElementById("rs").onclick=()=>{S.w={A:1,B:1,C:1,D:1,E:1};S.thr={strong:55,weak:30};S.a5=false;rail.querySelectorAll("[data-w]").forEach(i=>{i.value=1;document.getElementById("o"+i.dataset.w).textContent="1.0"});rail.querySelector("[data-t=strong]").value=55;rail.querySelector("[data-t=weak]").value=30;document.getElementById("oS").textContent=55;document.getElementById("oW").textContent=30;document.getElementById("a5").checked=false;refresh()};
+  const cell=v=>{const bg=["#f1f3f6","#cfe0f6","#7fb0ea","#1f5aa6"][v],fg=v===3?"#fff":v===0?"#a2adba":"#1b2430";return `<div class="ce" style="background:${bg};color:${fg}">${v}</div>`};
+  const dcol={A:"#2b5cab",B:"#0e7490",C:"#7c3aed",D:"#b45309",E:"#15803d"};
+  function matrix(){
+    const rows=[...COUNTRIES].sort((a,b)=>b.overall-a.overall);
+    const cr=CRIT;
+    const head1=`<tr><th class="hc" rowspan="2">Country</th><th rowspan="2" style="top:0;text-align:right;padding:6px 8px">Score</th>`+DIMENSIONS.map(d=>`<th class="dh" colspan="${d.criteria.length}" style="color:${dcol[d.id]};border-color:${dcol[d.id]}">${d.id} ${d.short}</th>`).join("")+`</tr>`;
+    const head2=`<tr>`+cr.map(k=>`<th class="ch" title="${k.name}" style="${k.proposed&&!S.a5?"opacity:.35":""}">${k.id}</th>`).join("")+`</tr>`;
+    mx.innerHTML=`<table>${head1}${head2}`+rows.map(c=>`<tr class="rw ${c===A?"sa":c===B?"sb":""}" data-n="${c.name}"><td class="nm"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${tierOf(c.tier).hex};margin-right:7px"></i>${c.label}</td><td class="ov">${c.overall}</td>`+cr.map(k=>`<td style="${k.proposed&&!S.a5?"opacity:.35":""}">${cell(c.s[k.d][k.i])}</td>`).join("")+`</tr>`).join("")+`</table>`;
+    mx.querySelectorAll("tr.rw").forEach(r=>r.onclick=()=>{if(nextIsA)A=byName[r.dataset.n];else B=byName[r.dataset.n];nextIsA=!nextIsA;matrix();compare()});
+  }
+  function compare(){
+    const bar=(c,col,k)=>`<div class="pb"><span style="width:${c.dim[k]}%;background:${col}"></span></div>`;
+    const diffs=CRIT.filter(k=>!k.proposed||S.a5).map(k=>({k,d:A.s[k.d][k.i]-B.s[k.d][k.i]})).filter(x=>Math.abs(x.d)>=2);
+    cmp.innerHTML=`<h5 style="margin-top:0">Compare</h5>
+      <div class="who"><b style="background:#2b5cab">A</b><span>${A.label}</span></div><div>${tpill(A)} <span style="color:#6b7785">overall ${A.overall}</span></div>
+      <div class="who" style="margin-top:12px"><b style="background:#d2641a">B</b><span>${B.label}</span></div><div>${tpill(B)} <span style="color:#6b7785">overall ${B.overall}</span></div>
+      <h5>By dimension</h5>`+DIMENSIONS.map(d=>`<div class="pair"><div class="l"><span>${d.short}</span><span>${A.dim[d.id]} · ${B.dim[d.id]}</span></div>${bar(A,"#2b5cab",d.id)}${bar(B,"#d2641a",d.id)}</div>`).join("")
+      +`<div class="diff"><b>Largest gaps (2+ points)</b><ul style="margin:6px 0 0;padding-left:16px">${diffs.length?diffs.map(x=>`<li>${x.k.id} ${x.k.name}: <b style="color:${x.d>0?"#2b5cab":"#d2641a"}">${x.d>0?A.label:B.label} ahead</b></li>`).join(""):"<li>No criterion differs by 2 or more.</li>"}</ul></div>`
+      +`<p style="font-size:11.5px;color:#6b7785;margin-top:10px">Click any two rows in the matrix to change the pair.</p>`;
+  }
+  function refresh(){compute();matrix();compare();document.getElementById("cnt").innerHTML=TIERS.map(t=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${t.hex};margin-right:6px"></i>${t.short}</span><b>${COUNTRIES.filter(c=>c.tier===t.id).length}</b></div>`).join("")}
+  refresh();
+})();
+</script>
+</body>
+</html>

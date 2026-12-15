@@ -18,17 +18,19 @@
   <div class="defn" id="defn"></div>
 </header>
 <nav id="nav">
-  <a href="#map" data-v="map">Map</a>
+  <a href="#map" data-v="map">Overview</a>
   <a href="#explore" data-v="explore">Explore data</a>
   <a href="#candidates" data-v="candidates">Candidates</a>
   <a href="#framework" data-v="framework">Framework</a>
+  <a href="#how" data-v="how">How it works</a>
   <a href="#findings" data-v="findings">Findings &amp; gaps</a>
-  <a href="#feedback" data-v="feedback" id="navFeedback">Feedback</a>
+  <a href="#feedback" data-v="feedback">Feedback</a>
   <span class="sp"></span>
   <button id="openSettings">Scoring settings</button>
 </nav>
 <main>
   <section class="view" id="v-map">
+    <div id="ovTop"></div>
     <div class="maptools">
       <label for="colorBy">Colour by</label>
       <select id="colorBy"></select>
@@ -37,10 +39,12 @@
     </div>
     <div class="mapwrap">
       <div class="mapcol"><div class="card"><svg id="map" viewBox="0 0 960 500" role="img" aria-label="World map of AI middle-power tiers"></svg><div class="legend" id="legend"></div></div>
+      <p class="figcap" id="mapCap"></p>
       <div id="mapTiers"></div></div>
       <aside class="card" id="cc"><div class="empty">Select a country on the map</div></aside>
     </div>
     <div id="mapExtra"></div>
+    <section class="fbsec" id="feedbackSection"><h2 class="sec">Share your feedback</h2><p class="secsub">Think a score is wrong, or know a source we should use? Tell us which country and what to reconsider. The team reads every submission, and feedback does not change any score or tier automatically. The country you are viewing on the map is filled in for you.</p><div class="card fb"><form id="mapFeedbackForm"></form><div class="fbsum" id="mapFbSummary" hidden></div></div></section>
   </section>
 
   <section class="view" id="v-explore">
@@ -68,13 +72,18 @@
     <div class="fw" id="fw"></div>
   </section>
 
+  <section class="view" id="v-how">
+    <p class="hint" style="margin:0 0 12px">How the explorer turns criteria and scores into tiers.</p>
+    <div id="how"></div>
+  </section>
+
   <section class="view" id="v-findings">
     <p class="hint" style="margin:0 0 12px">Emerging findings and open research questions from the literature review, the 9 Nov mentor meeting and the test scoring.</p>
     <div class="fd" id="fd"></div>
   </section>
   <section class="view" id="v-feedback">
     <p class="hint" style="margin:0 0 12px">Think a score is wrong, or have a source we should use? Tell us. The team reads every submission. Feedback does not change any score or tier automatically.</p>
-    <div class="card fb"><form id="feedbackForm"></form><div id="fbSummary" hidden></div></div>
+    <div class="card fb"><form id="feedbackForm"></form><div class="fbsum" id="fbSummary" hidden></div></div>
   </section>
 </main>
 <footer id="siteFooter"></footer>

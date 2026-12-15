@@ -77,6 +77,8 @@ function renderMap(){
     .classed("sel", f => selected && (f.properties.name===selected || (selected==="EU" && blocOn && euMembers.has(f.properties.name))));
   markers.attr("fill", fillFor).classed("sel", c => c.name===selected);
   blocMarkers.attr("display", blocOn ? null : "none").attr("fill", fillFor(EU_ENTITY)).classed("sel", selected==="EU");
+  const dimSel = DIMENSIONS.find(x=>x.id===colorBy.value);
+  document.getElementById("mapCap").innerHTML = `<b>Figure 1.</b> ${dimSel ? esc(dimSel.name)+" score" : "Tier"} by country${blocOn?", with the EU shown as one bloc":""}. Grey countries are not in the test set yet. Scores are research-team judgements (0–3) converted to 0–100, not sourced data. Updated November 2026.`;
   const lg = document.getElementById("legend");
   if (colorBy.value==="tier"){
     lg.innerHTML = TIERS.map(t=>`<span><i style="background:${t.hex}"></i>${t.name}</span>`).join("")
@@ -138,7 +140,12 @@ function renderBlocCard(c){
     ${majorSection(c.major, EU_BLOC.pilot, EU_BLOC.headline)}
     <p class="hint" style="margin:10px 0 0">The headline is the brief's wording. The breakdown above is computed from the assessment data.</p>`;
 }
+function prefillFeedback(){
+  const sel = document.getElementById("mfbCountry");
+  if (sel && selected && [...sel.options].some(o=>o.value===selected)) sel.value = selected;
+}
 function renderCard(){
+  prefillFeedback();
   const el = document.getElementById("cc");
   const c = entityByKey(selected);
   if (!c){ el.innerHTML = `<div class="empty">Select a country on the map</div>`; return; }
@@ -262,17 +269,57 @@ document.getElementById("reset").onclick=()=>{ S=JSON.parse(JSON.stringify(DEFAU
 
 
 /* ---------- MAP PAGE: summary, guide and footer ---------- */
+/* Text colour that stays readable on a tier fill */
+function inkOn(hex){
+  const [r,g,b] = [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));
+  return .2126*r+.7152*g+.0722*b > .3 ? "#1d1d1b" : "#ffffff";
+}
+/* Report-style header (numbers + tier bar) and takeaways. Everything is computed from the current data and settings, so it stays true when weights or cut-offs change. */
+function renderOverview(nCrit){
+  const n = COUNTRIES.length, cnt = Object.fromEntries(TIERS.map(t=>[t.id, COUNTRIES.filter(c=>c.tier===t.id).length]));
+  const tested = Object.keys(MAJOR_PILOT).length + 1;   // 8 countries + the EU bloc
+  document.getElementById("ovTop").innerHTML = `
+    <div class="ovstats">
+      <div><b>${n}</b><span>countries scored</span></div>
+      <div><b>${DIMENSIONS.length}</b><span>dimensions of leverage</span></div>
+      <div><b>${nCrit}</b><span>core criteria (plus 1 proposed)</span></div>
+      <div><b>${tested}</b><span>actors tested for major power status (${cnt[4]} pass)</span></div>
+    </div>
+    <div class="seg" role="img" aria-label="Countries by tier: ${TIERS.map(t=>cnt[t.id]+" "+t.name).join(", ")}">${TIERS.filter(t=>cnt[t.id]).map(t=>`<div style="background:${t.hex};color:${inkOn(t.hex)};flex:${cnt[t.id]}">${cnt[t.id]}</div>`).join("")}</div>
+    <div class="segkey">${TIERS.map(t=>`<span><i style="background:${t.hex}"></i>${t.name} · ${cnt[t.id]}</span>`).join("")}</div>`;
+  // Takeaways
+  const out = [];
+  out.push([`${cnt[2]} of ${n}`, `countries reach the Strong middle power cut-off (overall ${S.thr.strong}+). ${cnt[1]} are Weak middle powers and ${cnt[0]} fall below ${S.thr.weak}.`]);
+  const spread = COUNTRIES.filter(c=>c.tier<3).map(c=>{
+    const v = DIMENSIONS.map(d=>[d.short,c.dim[d.id]]).sort((a,b)=>b[1]-a[1]);
+    return {c, hi:v[0], lo:v[v.length-1], g:v[0][1]-v[v.length-1][1]};
+  }).sort((a,b)=>b.g-a.g)[0];
+  if (spread) out.push([`${spread.hi[1]} vs ${spread.lo[1]}`, `${esc(spread.c.label)} has the widest gap outside the major power tiers: ${spread.hi[1]} on ${spread.hi[0].toLowerCase()} but ${spread.lo[1]} on ${spread.lo[0].toLowerCase()}. A single tier hides that, so use the dimension view.`]);
+  const strong = COUNTRIES.filter(c=>c.tier===2).sort((a,b)=>b.overall-a.overall);
+  if (strong.length) out.push([esc(strong[0].label), `is the highest-scoring Strong middle power (${strong[0].overall})${strong.length>2?`, followed by ${strong.slice(1,3).map(c=>esc(c.label)).join(" and ")}`:""}. ${cnt[4]} of the ${tested} actors tested pass the major power test${cnt[3]?` and ${cnt[3]} more sit on the emerging watchlist`:""}.`]);
+  return `<h2 class="sec">Key takeaways</h2><div class="take">${out.map(t=>`<div><div class="k">${t[0]}</div><p>${t[1]}</p></div>`).join("")}</div>
+    <p class="hint" style="margin:10px 0 0">Written from the current scores and settings. They are summaries of team judgements, not verified findings.</p>`;
+}
 function renderMapExtra(){
   const nCrit = DIMENSIONS.reduce((a,d)=>a+d.criteria.filter(c=>!c.proposed).length,0);
   const byTier = TIERS.map(t=>({t, list:COUNTRIES.filter(c=>c.tier===t.id).sort((a,b)=>b.overall-a.overall)}));
-  document.getElementById("mapExtra").innerHTML = `
+  document.getElementById("mapExtra").innerHTML = renderOverview(nCrit) + `
     <h2 class="sec">Who sits where</h2>
     <p class="secsub">Every country in the test set, by tier. Select a name to open its card.</p>
-    <div class="tiergrid">${byTier.map(({t,list})=>`
-      <div class="card tg"><h3><i style="background:${t.hex}"></i>${t.name} <span class="n">${list.length}</span></h3>
-        <div class="rule">${t.rule(S.thr)}</div>
+    <div class="bands">${byTier.map(({t,list})=>`
+      <div class="card band"><div class="bh"><h3><i style="background:${t.hex}"></i>${t.name}</h3><span class="n">${list.length}</span><div class="rule">${t.rule(S.thr)}</div></div>
         <div class="chips">${list.length ? list.map(c=>`<button class="chip" data-c="${esc(c.name)}">${esc(c.label)}</button>`).join("") : `<span class="hint">None at the current settings</span>`}</div>
       </div>`).join("")}</div>
+  `;
+  document.getElementById("mapTiers").innerHTML = `
+    <div class="card readmap" style="margin-top:14px"><h3>Reading the map</h3><p>Each colour is a tier, set by the major power test first and then by the overall score. Grey countries are not in the test set yet. Click any country for its scores, or switch &ldquo;Colour by&rdquo; to see one dimension at a time.</p></div>`;
+  document.querySelectorAll("#mapTiers .chip, #mapExtra .chip").forEach(b=>b.onclick=()=>{ select(b.dataset.c); window.scrollTo({top:0,behavior:"smooth"}); });
+}
+
+/* ---------- HOW IT WORKS TAB ---------- */
+function renderHow(){
+  const nCrit = DIMENSIONS.reduce((a,d)=>a+d.criteria.filter(c=>!c.proposed).length,0);
+  document.getElementById("how").innerHTML = `
     <h2 class="sec">How a country gets its tier</h2>
     <div class="steps">
       <div class="card"><span class="no">1</span><h3>Major power test</h3><p>Nine actors are first checked against ${MAJOR_RULES.major.minTotal} of 20 criteria at the major power level, with a minimum in every dimension. Anything short of that moves on.</p></div>
@@ -282,33 +329,23 @@ function renderMapExtra(){
     <h2 class="sec">The five dimensions</h2>
     <div class="dimgrid">${DIMENSIONS.map(d=>`<div class="card"><span class="no">${d.id}</span><h3>${d.name}</h3><ul>${d.criteria.filter(c=>!c.proposed).map(c=>`<li>${c.name}</li>`).join("")}</ul></div>`).join("")}</div>
     <p class="hint" style="margin:14px 0 0">Open the Framework tab for the measure, major power level and source behind each criterion.</p>`;
-  document.getElementById("mapTiers").innerHTML = `
-    <div class="stats">
-      <div><b>${COUNTRIES.length}</b><span>countries scored</span></div>
-      <div><b>${DIMENSIONS.length}</b><span>dimensions</span></div>
-      <div><b>${nCrit}</b><span>core criteria</span></div>
-      <div><b>${Object.keys(MAJOR_PILOT).length + 1}</b><span>actors tested for major power status</span></div>
-    </div>
-    <div class="card readmap"><h3>Reading the map</h3><p>Each colour is a tier, set by the major power test first and then by the overall score. Grey countries are not in the test set yet. Click any country for its scores, or switch &ldquo;Colour by&rdquo; to see one dimension at a time.</p></div>`;
-  document.querySelectorAll("#mapTiers .chip, #mapExtra .chip").forEach(b=>b.onclick=()=>{ select(b.dataset.c); window.scrollTo({top:0,behavior:"smooth"}); });
 }
 document.getElementById("siteFooter").innerHTML = `
   <div class="ft">
     <div><strong>AI Middle Powers Explorer</strong><p>A research project of the BASE Fellowship on how middle powers shape international AI governance.</p></div>
     <div><strong>Team</strong><p>Kamilah Idris and Chris Agape Ajah<br>Mentor: Erik Leklem, AI governance</p></div>
     <div><strong>About the scores</strong><p>Country scores are 0 to 3 assessments by the research team, to be replaced with sourced data where a criterion can be measured. Major power results follow the team&rsquo;s published criteria. Tier cut-offs are adjustable.</p></div>
-    <div><strong>Explore</strong><p><a href="#map">Map</a> · <a href="#explore">Data</a> · <a href="#candidates">Candidates</a> · <a href="#framework">Framework</a> · <a href="#findings">Findings</a></p></div>
+    <div><strong>Explore</strong><p><a href="#map">Overview</a> · <a href="#explore">Data</a> · <a href="#candidates">Candidates</a> · <a href="#framework">Framework</a> · <a href="#how">How it works</a> · <a href="#findings">Findings</a></p></div>
   </div>`;
 
 /* ---------- ROUTING ---------- */
 function route(){
-  const fbNav = document.getElementById("navFeedback"); if (fbNav) fbNav.hidden = !feedbackConfigured();   // hide the tab until a form service is connected
   const v = (location.hash||"#map").slice(1);
-  const ok = ["map","explore","candidates","framework","findings"].concat(feedbackConfigured() ? ["feedback"] : []).includes(v) ? v : "map";
+  const ok = ["map","explore","candidates","framework","how","findings","feedback"].includes(v) ? v : "map";
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on", s.id==="v-"+ok));
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on", a.dataset.v===ok));
 }
 window.addEventListener("hashchange", route);
 
-function refresh(redrawFw=true){ compute(); renderMap(); renderCard(); renderTable(); renderCandidates(); renderMapExtra(); if (redrawFw) renderFramework(); }
+function refresh(redrawFw=true){ compute(); renderMap(); renderCard(); renderTable(); renderCandidates(); renderMapExtra(); renderHow(); if (redrawFw) renderFramework(); }
 renderSettings(); refresh(); route();

@@ -11,33 +11,30 @@ const feedbackConfigured = () => FEEDBACK_FORM_URL && !/^REPLACE_WITH/.test(FEED
 // (and "EU" for the bloc). Returns {} for now. A later map layer can read it inside fillFor() in js/app.js.
 function getFeedbackCounts() { return {}; }
 
-(function initFeedback() {
-  const host = document.getElementById("feedbackForm");
+// Builds one feedback form inside `host` (a <form>) and its "what you sent" box `box`. Used on the map page and in the Feedback tab.
+function mountFeedback(host, box, pre) {
   const options = COUNTRIES.slice().sort((a, b) => a.label.localeCompare(b.label)).map(c => `<option value="${c.name}">${c.label}</option>`).join("");
   host.innerHTML = `
-    <label for="fbCountry">Country</label>
-    <select id="fbCountry" name="country" required>
+    <div class="f"><label for="${pre}Country">Country</label>
+    <select id="${pre}Country" name="country" required>
       <option value="">Choose a country</option>${options}
       <option value="EU">European Union (bloc)</option>
       <option value="Other / not listed">Other / not listed</option>
-    </select>
-    <label for="fbType">Type</label>
-    <select id="fbType" name="type" required>${FEEDBACK_TYPES.map(t => `<option value="${t.v}">${t.l}</option>`).join("")}</select>
-    <label for="fbMessage">Message</label>
-    <textarea id="fbMessage" name="message" rows="5" maxlength="3000" required placeholder="What should we add or reconsider, and why?"></textarea>
-    <label for="fbLink">Link <span class="opt">(optional)</span></label>
-    <input id="fbLink" name="link" type="url" placeholder="https://">
-    <label for="fbName">Your name <span class="opt">(optional)</span></label>
-    <input id="fbName" name="name" type="text" maxlength="120" autocomplete="name">
+    </select></div>
+    <div class="f"><label for="${pre}Type">Type</label>
+    <select id="${pre}Type" name="type" required>${FEEDBACK_TYPES.map(t => `<option value="${t.v}">${t.l}</option>`).join("")}</select></div>
+    <div class="f wide"><label for="${pre}Message">Message</label>
+    <textarea id="${pre}Message" name="message" rows="5" maxlength="3000" required placeholder="What should we add or reconsider, and why?"></textarea></div>
+    <div class="f"><label for="${pre}Link">Link <span class="opt">(optional)</span></label>
+    <input id="${pre}Link" name="link" type="url" placeholder="https://"></div>
+    <div class="f"><label for="${pre}Name">Your name <span class="opt">(optional)</span></label>
+    <input id="${pre}Name" name="name" type="text" maxlength="120" autocomplete="name"></div>
     <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-    <div class="fbrow"><button type="submit" id="fbSend">Send feedback</button><span id="fbStatus" role="status" aria-live="polite"></span></div>`;
-  const status = document.getElementById("fbStatus"), send = document.getElementById("fbSend");
-  if (!feedbackConfigured()) {
-    send.disabled = true;     // the tab itself is hidden while no form service is connected (see route() in js/app.js)
-  }
+    <div class="fbrow wide"><button type="submit">Send feedback</button><span class="fbstatus" role="status" aria-live="polite"></span></div>`;
+  const status = host.querySelector(".fbstatus"), send = host.querySelector("button[type=submit]");
   // After a send, echo what was submitted. The link is clickable, but only for http(s) URLs.
   function showSummary(d) {
-    const box = document.getElementById("fbSummary"), label = { "add-source": "Add a source", "different-tier": "Argue a different tier", "other": "Other" };
+    const label = { "add-source": "Add a source", "different-tier": "Argue a different tier", "other": "Other" };
     box.replaceChildren();
     const add = (k, v) => { const row = document.createElement("div"); const b = document.createElement("b"); b.textContent = k + ": "; row.append(b, v); box.appendChild(row); };
     const h = document.createElement("h4"); h.textContent = "What you sent"; box.appendChild(h);
@@ -51,7 +48,7 @@ function getFeedbackCounts() { return {}; }
   }
   host.onsubmit = async e => {
     e.preventDefault();
-    if (!feedbackConfigured()) return;
+    if (!feedbackConfigured()) { status.textContent = "Feedback is not open yet. Please check back soon."; return; }
     const data = Object.fromEntries(new FormData(host).entries());
     if (data._gotcha) return;               // honeypot: bots fill the hidden field
     delete data._gotcha;
@@ -66,4 +63,6 @@ function getFeedbackCounts() { return {}; }
     }
     send.disabled = false;
   };
-})();
+}
+mountFeedback(document.getElementById("feedbackForm"), document.getElementById("fbSummary"), "fb");
+mountFeedback(document.getElementById("mapFeedbackForm"), document.getElementById("mapFbSummary"), "mfb");

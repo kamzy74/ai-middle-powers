@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Middle Powers: 5 research-tool design options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+:root{--ink:#1d1d1b;--ink2:#55534e;--muted:#8a877f;--line:#e3e0d8;--bg:#ebe9e3;--accent:#1c5cab;
+ --t4:#6b2d8f;--t3:#c98000;--t2:#0c4815;--t1:#4f83ce;--t0:#33c0c7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+.serif{font-family:"Source Serif 4",Georgia,serif}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+/* ---------- review shell (not part of any design) ---------- */
+.top{position:sticky;top:0;z-index:60;background:#1d1d1b;color:#fff;display:flex;gap:6px;align-items:center;padding:10px 24px;flex-wrap:wrap}
+.top b{margin-right:10px;font-weight:600}
+.top a{color:#d8d5cc;text-decoration:none;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid #444}
+.top a:hover{background:#333;color:#fff}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+.intro{padding:34px 0 6px}
+.intro h1{font-family:"Source Serif 4",serif;font-size:34px;margin:0 0 8px;letter-spacing:-.01em}
+.intro p{max-width:800px;color:var(--ink2);margin:0 0 8px}
+.cmp{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:22px 0 6px}
+.cmp a{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;color:inherit;display:block}
+.cmp a:hover{border-color:#999}
+.cmp small{color:var(--muted);font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-size:10.5px}
+.cmp b{display:block;font-family:"Source Serif 4",serif;font-size:17px;margin:2px 0 4px}
+.cmp span{font-size:12.5px;color:var(--ink2)}
+@media(max-width:1000px){.cmp{grid-template-columns:1fr 1fr}}
+.concept{padding:46px 0 4px}
+.brief{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;margin-bottom:14px;align-items:start}
+@media(max-width:900px){.brief{grid-template-columns:1fr}}
+.brief .num{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.brief h2{font-family:"Source Serif 4",serif;font-size:28px;margin:2px 0 6px}
+.brief p{margin:0 0 8px;color:var(--ink2);max-width:640px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px}
+.pc div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.pc b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.pc .g b{color:#1b6b33}.pc .r b{color:#9a4a12}
+.pc ul{margin:0;padding-left:16px;color:var(--ink2)}
+.frame{background:var(--panel,#fff);color:var(--ink);border:1px solid #cfcbc0;border-radius:12px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.07)}
+.frame>.bar{background:#f2f0ea;border-bottom:1px solid var(--line);padding:7px 14px;font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.frame>.bar i{width:9px;height:9px;border-radius:50%;background:#d6d2c7;display:inline-block}
+.frame>.bar span{margin-left:8px}
+.honest{font-size:11.5px;color:var(--muted);margin:8px 2px 0}
+.rec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:50px 0 70px}
+.rec h2{font-family:"Source Serif 4",serif;margin:0 0 8px}
+.rec li{margin:5px 0;color:var(--ink2)}
+.palsec{padding:18px 0 4px}
+.palsec h3{font-family:"Source Serif 4",serif;font-size:22px;margin:0 0 4px}
+.palsec p{margin:0 0 12px;color:var(--ink2);max-width:820px;font-size:13px}
+.pals{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:1000px){.pals{grid-template-columns:1fr 1fr}}
+.pal{text-align:left;background:#fff;border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink)}
+.pal:hover{border-color:#999}.pal.on{border-color:var(--ink)}
+.pal b{display:block;font-family:"Source Serif 4",serif;font-size:16px;margin-bottom:2px}
+.pal small{display:block;color:var(--ink2);font-size:11.5px;line-height:1.35;margin:4px 0 0}
+.pal .sw{display:flex;height:22px;border-radius:4px;overflow:hidden;margin:6px 0 3px}
+.pal .sw i{flex:1}
+.pal .rp{display:flex;height:10px;border-radius:3px;overflow:hidden}.pal .rp i{flex:1}
+.pal .sf{display:flex;gap:3px;margin-top:5px}.pal .sf i{width:18px;height:12px;border-radius:2px;border:1px solid rgba(0,0,0,.15)}
+.pal em{font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:11px;color:#1b6b33;display:block;margin-top:5px}
+.top .pk{margin-left:auto;display:flex;gap:6px;align-items:center;color:#a9a597;font-size:12px}
+.top .pk button{width:22px;height:22px;border-radius:50%;border:2px solid #555;padding:0;background:none;display:flex;overflow:hidden}
+.top .pk button.on{border-color:#fff}
+.top .pk button i{flex:1}
+.tip{position:fixed;z-index:100;pointer-events:none;background:#1d1d1b;color:#fff;padding:7px 10px;border-radius:6px;font-size:12px;max-width:260px;display:none;line-height:1.4}
+.tip b{font-weight:600}
+/* ---------- shared bits ---------- */
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600}
+.chip i{width:10px;height:10px;border-radius:2px;display:inline-block;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+button{font:inherit;cursor:pointer}
+
+/* ================= OPTION 1: INDEX REPORT ================= */
+.o1{background:var(--paper);display:grid;grid-template-columns:200px 1fr;min-height:600px}
+.o1 .toc{border-right:1px solid var(--line);padding:26px 18px;font-size:13px;background:var(--paper2)}
+.o1 .toc b{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 8px}
+.o1 .toc a{display:block;padding:5px 0;color:var(--ink2);text-decoration:none;border-bottom:1px dotted var(--line)}
+.o1 .toc a.on{color:var(--ink);font-weight:600}
+.o1 .toc a span{color:var(--muted);margin-right:6px}
+.o1 .toc .dl{margin-top:18px;display:grid;gap:6px}
+.o1 .toc .dl button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;text-align:left}
+.o1 .doc{padding:30px 38px 38px;min-width:0}
+.o1 .eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.o1 h3.title{font-family:"Source Serif 4",serif;font-size:38px;line-height:1.1;margin:6px 0 8px;letter-spacing:-.015em;font-weight:600}
+.o1 .lede{font-family:"Source Serif 4",serif;font-size:17px;color:var(--ink2);max-width:760px;margin:0 0 20px}
+.o1 .stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:3px solid var(--ink);border-bottom:1px solid var(--line)}
+.o1 .stat{padding:14px 16px 14px 0}
+.o1 .stat+.stat{padding-left:16px;border-left:1px solid var(--line)}
+.o1 .stat .n{font-family:"Source Serif 4",serif;font-size:46px;line-height:1;font-weight:600;letter-spacing:-.02em}
+.o1 .stat .l{font-size:12.5px;color:var(--ink2);margin-top:4px}
+.o1 .seg{display:flex;height:34px;margin:22px 0 6px;border-radius:3px;overflow:hidden}
+.o1 .seg div{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:12px;min-width:2px}
+.o1 .segkey{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.o1 h4{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}
+.o1 .take{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.o1 .take div{border-top:1px solid var(--ink);padding-top:8px;font-size:14px}
+.o1 .take .k{font-family:"Source Serif 4",serif;font-size:26px;color:var(--accent);line-height:1}
+.o1 .figs{display:grid;grid-template-columns:1.15fr 1fr;gap:28px;margin-top:8px}
+@media(max-width:1000px){.o1{grid-template-columns:1fr}.o1 .figs,.o1 .take,.o1 .stats{grid-template-columns:1fr}}
+.o1 figure{margin:0;min-width:0}
+.o1 figcaption{font-size:12px;color:var(--ink2);margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.o1 figcaption b{color:var(--ink)}
+.o1 .figtools{display:flex;gap:6px;margin-bottom:6px}
+.o1 .figtools button{border:1px solid var(--line);background:var(--panel);border-radius:4px;font-size:11px;padding:2px 8px;color:var(--ink2)}
+.o1 svg text{font-family:Inter,sans-serif}
+
+/* ================= OPTION 2: RESEARCH CONSOLE ================= */
+.o2{background:#101419;color:#e6e9ec;display:grid;grid-template-columns:180px 1fr 290px;grid-template-rows:auto 1fr;height:680px;font-size:12.5px}
+.o2 .cmd{grid-column:1/-1;display:flex;gap:14px;align-items:center;padding:9px 14px;border-bottom:1px solid #2a323b;background:#0b0e12}
+.o2 .cmd b{font-family:"IBM Plex Mono",monospace;font-weight:500;color:#9fb3c8;letter-spacing:.02em}
+.o2 .cmd input{flex:1;max-width:420px;background:#171c22;border:1px solid #2a323b;border-radius:5px;color:#e6e9ec;padding:6px 10px;font:inherit}
+.o2 .cmd kbd{font-family:"IBM Plex Mono",monospace;font-size:11px;border:1px solid #3a444f;border-radius:4px;padding:0 5px;color:#8b96a1}
+.o2 .cmd .sp{flex:1}
+.o2 .cmd .st{color:#8b96a1;font-family:"IBM Plex Mono",monospace;font-size:11px}
+.o2 .rail{border-right:1px solid #2a323b;padding:14px;overflow:auto;background:#12171c}
+.o2 .rail h5{margin:14px 0 7px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#8b96a1;font-weight:600}
+.o2 .rail h5:first-child{margin-top:0}
+.o2 .rail label{display:flex;align-items:center;gap:7px;padding:3px 0;color:#c9d0d6;cursor:pointer}
+.o2 .rail label .c{margin-left:auto;color:#7d8893;font-family:"IBM Plex Mono",monospace;font-size:11px}
+.o2 .rail select{width:100%;background:#171c22;color:#e6e9ec;border:1px solid #2a323b;border-radius:5px;padding:5px;font:inherit}
+.o2 .rail .sw{width:11px;height:11px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.o2 .tbwrap{overflow:auto;min-width:0}
+.o2 table{border-collapse:collapse;width:100%}
+.o2 th{position:sticky;top:0;background:#0b0e12;text-align:left;font-weight:600;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#8b96a1;padding:8px 6px;border-bottom:1px solid #2a323b;cursor:pointer;white-space:nowrap;user-select:none}
+.o2 th.on{color:#fff}
+.o2 td{padding:5px 6px;border-bottom:1px solid #1b222a;white-space:nowrap}
+.o2 tr.r{cursor:pointer}.o2 tr.r:hover td{background:#171e26}
+.o2 tr.sel td{background:#1d2937}
+.o2 td.num{font-family:"IBM Plex Mono",monospace;color:#c9d0d6}
+.o2 .mb{display:inline-block;height:7px;border-radius:1px;background:#8fb0d3;vertical-align:middle}
+.o2 .mbw{display:inline-flex;align-items:center;gap:4px;width:64px}
+.o2 .mbw span{font-family:"IBM Plex Mono",monospace;font-size:11px;color:#9aa6b1;width:22px;text-align:right}
+.o2 .insp{border-left:1px solid #2a323b;padding:16px;overflow:auto;background:#12171c}
+.o2 .insp h3{font-family:"Source Serif 4",serif;font-size:22px;margin:0 0 4px;font-weight:600;color:#fff}
+.o2 .insp .meta{color:#8b96a1;margin-bottom:12px}
+.o2 .insp h5{margin:16px 0 7px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#8b96a1}
+.o2 .dimrow{display:grid;grid-template-columns:18px 1fr 30px;gap:8px;align-items:center;margin:5px 0}
+.o2 .dimrow .tr{height:8px;background:#222b35;border-radius:1px}
+.o2 .dimrow .tr i{display:block;height:100%;background:#8fb0d3}
+.o2 .cells{display:flex;gap:10px;flex-wrap:wrap}
+.o2 .cells div{display:flex;gap:2px}
+.o2 .cells i{width:13px;height:13px;border-radius:2px;display:block}
+.o2 .badge{display:inline-block;border:1px dashed #4a5663;border-radius:4px;padding:2px 7px;color:#9aa6b1;font-size:11px;margin:2px 4px 2px 0}
+.o2 .lst{margin:0;padding:0;list-style:none}
+.o2 .lst li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #1b222a;color:#c9d0d6}
+.o2 .lst li span:last-child{font-family:"IBM Plex Mono",monospace;color:#8fb0d3}
+@media(max-width:1100px){.o2{grid-template-columns:1fr;height:auto}.o2 .rail,.o2 .insp{border:0}}
+
+/* ================= OPTION 3: POSTER ================= */
+.o3{background:var(--paper);padding:0}
+.o3 .hero{background:var(--hero);color:var(--heroink);padding:44px 48px 36px;display:grid;grid-template-columns:1.4fr 1fr;gap:36px;align-items:end}
+.o3 .hero h3{font-family:"Source Serif 4",serif;font-size:60px;line-height:.98;letter-spacing:-.025em;margin:0;font-weight:600}
+.o3 .hero p{font-family:"Source Serif 4",serif;font-size:17px;line-height:1.5;color:var(--herosub);margin:0}
+.o3 .hero small{display:block;font:600 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--herosub);margin-bottom:14px}
+.o3 .step{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:34px 48px;border-bottom:1px solid var(--line2)}
+.o3 .step .no{font-family:"Source Serif 4",serif;font-size:60px;line-height:.9;color:var(--line2);font-weight:600}
+.o3 .step h4{font-family:"Source Serif 4",serif;font-size:26px;margin:0 0 4px;font-weight:600}
+.o3 .step .d{color:var(--ink2);max-width:700px;margin:0 0 18px}
+.o3 .pillars{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.o3 .pil{background:var(--panel);border:1px solid var(--line2);border-top:5px solid var(--ink);padding:12px 12px 14px;border-radius:0 0 6px 6px}
+.o3 .pil .L{font-family:"Source Serif 4",serif;font-size:44px;line-height:1;font-weight:600}
+.o3 .pil .nm{font-weight:600;margin:4px 0 8px;font-size:13px;min-height:36px}
+.o3 .pil ul{margin:0;padding:0;list-style:none;font-size:12px;color:var(--ink2)}
+.o3 .pil li{padding:2px 0;border-top:1px dotted var(--line2);display:flex;gap:6px}
+.o3 .pil li b{font-family:"IBM Plex Mono",monospace;font-weight:500;color:var(--muted);font-size:10.5px;padding-top:1px;width:20px;flex:none}
+.o3 .pil li.pr{font-style:italic;color:var(--muted)}
+.o3 .scale{display:grid;grid-template-columns:repeat(4,1fr);gap:0;max-width:760px}
+.o3 .scale div{padding:10px 12px;border:1px solid var(--line2);margin-left:-1px;background:var(--panel);font-size:12.5px}
+.o3 .scale b{display:block;font-family:"Source Serif 4",serif;font-size:30px;line-height:1}
+.o3 .eq{margin-top:14px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--panel);border:1px solid var(--line2);display:inline-block;padding:8px 12px;border-radius:4px}
+.o3 .ladder{display:grid;gap:8px}
+.o3 .rung{display:grid;grid-template-columns:230px 1fr;gap:16px;background:var(--panel);border:1px solid var(--line2);border-left-width:10px;border-radius:4px;padding:10px 14px;align-items:start}
+.o3 .rung .h b{font-family:"Source Serif 4",serif;font-size:19px;display:block;font-weight:600}
+.o3 .rung .h span{font-size:12px;color:var(--ink2)}
+.o3 .rung .h em{display:block;font-style:normal;font:600 28px "Source Serif 4";margin-top:2px}
+.o3 .chips{display:flex;flex-wrap:wrap;gap:4px}
+.o3 .chips span{font-size:11.5px;border:1px solid var(--line2);background:var(--paper2);border-radius:999px;padding:1px 8px;color:var(--ink2)}
+.o3 .qs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.o3 .qs div{background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:12px;font-size:13px;color:var(--ink2)}
+.o3 .qs b{display:block;color:var(--ink);margin-bottom:3px}
+.o3 .foot{padding:20px 48px 26px;font-size:12px;color:var(--ink2)}
+@media(max-width:900px){.o3 .hero,.o3 .pillars,.o3 .qs{grid-template-columns:1fr}.o3 .step{grid-template-columns:1fr}.o3 .rung{grid-template-columns:1fr}.o3 .hero h3{font-size:42px}}
+
+/* ================= OPTION 4: EVIDENCE MATRIX ================= */
+.o4{background:var(--panel);padding:20px 24px 24px}
+.o4 .hd{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.o4 .hd h3{font-family:"Source Serif 4",serif;font-size:26px;margin:0;font-weight:600}
+.o4 .hd p{margin:2px 0 0;color:var(--ink2);max-width:560px;font-size:13px}
+.o4 .ctl{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.o4 .ctl button{border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:4px 9px;font-size:12px}
+.o4 .ctl button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.o4 .grid{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:6px}
+.o4 table{border-collapse:separate;border-spacing:0;font-size:12px}
+.o4 thead th{position:sticky;background:var(--panel);z-index:3;font-weight:600}
+.o4 thead tr.g th{top:0;border-bottom:1px solid var(--ink);padding:6px 0 4px;font-size:11px;text-align:left;text-indent:4px;border-left:2px solid var(--panel)}
+.o4 thead tr.c th{top:27px;padding:2px 0 4px;font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:10.5px;color:var(--ink2);border-bottom:1px solid var(--line);width:27px;min-width:27px;text-align:center}
+.o4 th.lab,.o4 td.lab{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left;min-width:150px;padding-right:8px;border-right:1px solid var(--line)}
+.o4 thead th.lab{z-index:4}
+.o4 td{padding:0;height:17px;text-align:center}
+.o4 td.cell{width:27px;min-width:27px;font-family:"IBM Plex Mono",monospace;font-size:10px;border:1px solid var(--panel);border-radius:2px}
+.o4 td.cell.pr{outline:1px dashed var(--muted);outline-offset:-2px}
+.o4 td.sum{padding-left:10px;text-align:left;min-width:150px;white-space:nowrap}
+.o4 .ob{display:inline-block;height:8px;background:var(--muted);vertical-align:middle;border-radius:1px;margin-right:6px}
+.o4 tr.grp td{background:var(--paper2);font-weight:600;font-size:11px;padding:3px 6px;position:sticky;left:0}
+.o4 tr:hover td.lab,.o4 tr:hover td.sum{background:var(--hover)}
+.o4 td.cell.hc{box-shadow:inset 0 0 0 2px rgba(29,29,27,.55)}
+.o4 .key{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:14px;font-size:11.5px;color:var(--ink2)}
+.o4 .key b{display:block;color:var(--ink);margin-bottom:3px;font-size:12px}
+.o4 .key span{display:block;padding:1px 0}
+.o4 .key code{font-family:"IBM Plex Mono",monospace;color:var(--muted);margin-right:5px;font-size:10.5px}
+.o4 .ramp{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink2)}
+.o4 .ramp i{width:22px;height:14px;display:inline-block;border-radius:2px;text-align:center;font:500 10px/14px "IBM Plex Mono",monospace;font-style:normal}
+
+/* ================= OPTION 5: TRADE-OFF EXPLORER ================= */
+.o5{background:var(--panel);display:grid;grid-template-columns:1fr 330px}
+@media(max-width:1000px){.o5{grid-template-columns:1fr}}
+.o5 .main{padding:22px 26px 18px;min-width:0}
+.o5 h3{font-family:"Source Serif 4",serif;font-size:27px;line-height:1.15;margin:0 0 4px;font-weight:600}
+.o5 .sub{color:var(--ink2);margin:0 0 12px;font-size:13px}
+.o5 .lens{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.o5 .lens button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:12.5px}
+.o5 .lens button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.o5 .axes{display:flex;gap:10px;font-size:12px;color:var(--ink2);align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.o5 select{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:5px;padding:3px 6px;background:var(--panel)}
+.o5 svg{width:100%;height:auto;display:block}
+.o5 svg text{font-family:Inter,sans-serif}
+.o5 .side{border-left:1px solid var(--line);background:var(--paper2);padding:22px 20px}
+.o5 .side h5{margin:0 0 6px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.o5 .side p{margin:0 0 10px;font-size:13px;color:var(--ink2)}
+.o5 .side .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:14px}
+.o5 .side .box h4{font-family:"Source Serif 4",serif;font-size:19px;margin:0 0 2px}
+.o5 .lol{display:grid;grid-template-columns:70px 1fr 28px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
+.o5 .lol .tr{height:2px;background:#d9d6cc;position:relative}
+.o5 .lol .tr i{position:absolute;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--ink);transform:translateX(-5px)}
+.o5 .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--ink2)}
+.o5 ol{margin:0;padding-left:18px;font-size:12.5px;color:var(--ink2)}
+.o5 ol li{margin:2px 0}
+.o5 .src{font-size:11.5px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="top"><b>AI Middle Powers · 5 research-tool options</b>
+ <a href="#o1">1 Index Report</a><a href="#o2">2 Research Console</a><a href="#o3">3 The Poster</a><a href="#o4">4 Evidence Matrix</a><a href="#o5">5 Trade-off Explorer</a><a href="#rec">Recommendation</a><span class="pk" id="pk"><span>Palette</span></span></div>
+
+<div class="wrap">
+<div class="intro">
+  <h1>Five ways to make this look like a research tool, not a dashboard</h1>
+  <p>These are the layouts a researcher in AI safety or governance would recognise from the Stanford AI Index, Our World in Data, Epoch AI or a Bloomberg-style terminal. All five use the <b>real 80-country data</b> and the live tier logic (major power test first, then the 55 / 30 cut-offs), so what you see is what the site would show. Each answers the question a first-time visitor has: <i>what is this, what does it say, and can I trust it?</i></p>
+  <p>These are separate from the earlier sets in this folder (<a href="index.html">5 directions</a>, <a href="atlas-options.html">Atlas options</a>), which were map- and card-led. These are report-, chart- and instrument-led. Nothing in the live site has been changed.</p>
+  <div class="cmp">
+    <a href="#o1"><small>Option 1</small><b>Index Report</b><span>Headline numbers, takeaways and numbered figures. Reads like a report chapter.</span></a>
+    <a href="#o2"><small>Option 2</small><b>Research Console</b><span>Dark, dense, filterable table with an evidence inspector.</span></a>
+    <a href="#o3"><small>Option 3</small><b>The Poster</b><span>One long infographic that explains the method from definition to tiers.</span></a>
+    <a href="#o4"><small>Option 4</small><b>Evidence Matrix</b><span>All 80 countries by 20 criteria in one heatmap. The audit view.</span></a>
+    <a href="#o5"><small>Option 5</small><b>Trade-off Explorer</b><span>A chart-first scatter: which countries are strong in one lever but not another.</span></a>
+  </div>
+</div>
+
+<div class="palsec" id="palettes"><h3>Colour palettes</h3>
+ <p>Pick a palette and every option below re-skins: surfaces, text, tier colours and the score ramp. The tier colours were each tested so the five tiers stay distinguishable under normal, protan, deutan and tritan vision, and the lightest tier stays distinct from the grey of unscored countries. Tier names always appear next to the colour. The number on each card is the smallest pairwise distance found (OKLab ΔE ×100, higher is safer); the current site palette scores 14.5 on the same measure.</p>
+ <div class="pals" id="pals"></div></div>
+
+<!-- ============ OPTION 1 ============ -->
+<section class="concept" id="o1">
+ <div class="brief"><div><div class="num">Option 1</div><h2>Index Report</h2>
+  <p>The landing page is a short report: a headline, four big numbers, one segmented bar showing how the 80 countries split across tiers, three auto-written takeaways, then numbered figures with caption, source line and download buttons. A contents rail on the left makes it feel citeable.</p>
+  <p>Closest to what someone in the safety community already reads (AI Index, State of AI). It signals rigour through form: figure numbers, captions, sources.</p></div>
+  <div class="pc"><div class="g"><b>Strengths</b><ul><li>Instant credibility and shareability</li><li>Takeaways give a first-time visitor the point in 20 seconds</li><li>Every figure can be cited or exported</li></ul></div><div class="r"><b>Trade-offs</b><ul><li>Less exploratory by default; needs a link into the tool</li><li>Takeaways must be kept accurate when scores change (here they are generated from the data)</li></ul></div></div></div>
+ <div class="frame"><div class="bar"><i></i><i></i><i></i><span>Option 1 · desktop</span></div><div class="o1" id="o1root"></div></div>
+</section>
+
+<!-- ============ OPTION 2 ============ -->
+<section class="concept" id="o2">
+ <div class="brief"><div><div class="num">Option 2</div><h2>Research Console</h2>
+  <p>A dark, dense workspace: filters on the left, a sortable table with inline bars in the middle, and an inspector on the right that shows the 20 criterion scores for the selected country plus its evidence status. It is the "instrument" end of the range, built for people who will spend an hour in it.</p>
+  <p>Try it: click column headers to sort, tick tiers, pick a region, search, and click any row. The console stays dark in every palette; only the tier colours change.</p></div>
+  <div class="pc"><div class="g"><b>Strengths</b><ul><li>Fastest for comparing many countries</li><li>Room for per-score source and confidence, which are on the roadmap</li><li>Feels like a serious analyst tool</li></ul></div><div class="r"><b>Trade-offs</b><ul><li>Intimidating for a casual first visit</li><li>Dark theme needs its own contrast pass on the tier colours (squares carry a light outline here)</li></ul></div></div></div>
+ <div class="frame"><div class="bar"><i></i><i></i><i></i><span>Option 2 · desktop, interactive</span></div><div class="o2" id="o2root"></div></div>
+</section>
+
+<!-- ============ OPTION 3 ============ -->
+<section class="concept" id="o3">
+ <div class="brief"><div><div class="num">Option 3</div><h2>The Poster</h2>
+  <p>A single scrolling infographic that walks through the method in five numbered steps: define, measure (5 dimensions, 20 criteria), score (0–3 to 0–100), classify (the tier ladder with every country placed), read (what the tiers do and do not mean, and the open questions).</p>
+  <p>This is the "explain it to a funder or a newcomer" version. It can double as the About / Method page, or be exported as a PDF one-pager.</p></div>
+  <div class="pc"><div class="g"><b>Strengths</b><ul><li>Makes the framework legible without any interaction</li><li>Prints and exports well</li><li>Puts the open decisions in public view, which supports the honesty note</li></ul></div><div class="r"><b>Trade-offs</b><ul><li>Not a place to explore data</li><li>Works best as the front door to a tool, not as the tool</li></ul></div></div></div>
+ <div class="frame"><div class="bar"><i></i><i></i><i></i><span>Option 3 · desktop</span></div><div class="o3" id="o3root"></div></div>
+</section>
+
+<!-- ============ OPTION 4 ============ -->
+<section class="concept" id="o4">
+ <div class="brief"><div><div class="num">Option 4</div><h2>Evidence Matrix</h2>
+  <p>Every country against every criterion in one heatmap, grouped by dimension, with the tier and overall score at the right. Sort by overall, by any dimension, by region or by name; group rows by tier. Hover to read a single score with its criterion and reference source. Dashed cells mark the major power pilot actors.</p>
+  <p>This is the audit view: it shows exactly where each tier comes from, and exposes the 0–3 judgements so mentors and reviewers can challenge them.</p></div>
+  <div class="pc"><div class="g"><b>Strengths</b><ul><li>Radical transparency about what is under each tier</li><li>Patterns pop out: whole columns weak, whole regions strong</li><li>Natural home for source / confidence per cell</li></ul></div><div class="r"><b>Trade-offs</b><ul><li>Dense; needs the report or poster view in front of it</li><li>Weak on geography, so pair it with a small map</li></ul></div></div></div>
+ <div class="frame"><div class="bar"><i></i><i></i><i></i><span>Option 4 · desktop, interactive</span></div><div class="o4" id="o4root"></div></div>
+</section>
+
+<!-- ============ OPTION 5 ============ -->
+<section class="concept" id="o5">
+ <div class="brief"><div><div class="num">Option 5</div><h2>Trade-off Explorer</h2>
+  <p>One big chart as the whole page: pick any two dimensions and see where countries sit. Ready-made "lenses" jump to useful comparisons, such as compute against governance, which is the pairing most relevant to who can shape AI safety rules. A side panel writes a plain-language reading of the current view from the data and shows the selected country's profile.</p>
+  <p>Try it: switch lenses, change axes, hover and click points.</p></div>
+  <div class="pc"><div class="g"><b>Strengths</b><ul><li>Surfaces the interesting finding: leverage is uneven across levers</li><li>Chart-first like Our World in Data; easy to embed or screenshot</li><li>Dimension scores matter more than a single tier here</li></ul></div><div class="r"><b>Trade-offs</b><ul><li>Needs good label placement; crowded at the low end</li><li>Less obvious how tiers are formed than in Options 1 or 3</li></ul></div></div></div>
+ <div class="frame"><div class="bar"><i></i><i></i><i></i><span>Option 5 · desktop, interactive</span></div><div class="o5" id="o5root"></div></div>
+</section>
+
+<div class="rec" id="rec">
+  <h2>Which I'd choose: combine them as one tool with four views</h2>
+  <ul>
+   <li><b>Front door = Option 1 (Index Report)</b> with Option 3's method steps as the About page. A researcher lands, reads the takeaways, and sees how the numbers are built.</li>
+   <li><b>"Explore" = Option 5</b> for the finding (levers are uneven) and <b>Option 4</b> as the audit view underneath it. These two cover most of what mentors and reviewers will ask for.</li>
+   <li><b>Option 2</b> is the power-user mode. It becomes worth building once per-score source and confidence exist, so park it until then.</li>
+   <li>If you only build one now: <b>Option 1</b>. It needs no new data and changes how the whole project is perceived.</li>
+  </ul>
+  <p class="honest" style="margin-top:12px">All numbers here are the team's 0–3 judgements converted to 0–100, not sourced data. Every option keeps that stated on the page. Mobile layouts are not designed in these mock-ups; tell me which option you want and I'll design the narrow view.</p>
+</div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="../data/world-110m.js"></script>
+<script src="../data/major-power.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/major.js"></script>
+<script>
+/* ============ shared data layer (mirrors js/app.js defaults: equal dimension weights, A5 off, cut-offs 55 / 30) ============ */
+const TIERS=[
+ {id:4,name:"Major power",short:"Major",hex:"#6b2d8f"},
+ {id:3,name:"Emerging major power",short:"Emerging",hex:"#c98000"},
+ {id:2,name:"Strong middle power",short:"Strong",hex:"#0c4815"},
+ {id:1,name:"Weak middle power",short:"Weak",hex:"#4f83ce"},
+ {id:0,name:"Not a middle power",short:"Not middle",hex:"#33c0c7"}];
+const TH={};
+const lum=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
+const onC=h=>lum(h)>.3?"#1d1d1b":"#ffffff";
+const TI=id=>TIERS.find(t=>t.id===id);
+const THR={strong:55,weak:30};
+const DIMS=DIMENSIONS;
+const CRIT=DIMS.flatMap(d=>d.criteria.map((c,i)=>({...c,dim:d.id,i})));
+const esc=v=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const L=c=>c.label||c.name;
+COUNTRIES.forEach(c=>{
+  c.dim={};
+  DIMS.forEach(d=>{const v=d.criteria.map((cr,i)=>cr.proposed?null:c.s[d.id][i]).filter(x=>x!==null);c.dim[d.id]=Math.round(v.reduce((a,b)=>a+b,0)/v.length/3*100)});
+  c.overall=Math.round(DIMS.reduce((a,d)=>a+c.dim[d.id],0)/DIMS.length);
+  c.major=MAJOR_PILOT[c.name]?majorTest(MAJOR_PILOT[c.name]):null;
+  c.tier=c.major&&c.major.isMajor?4:c.major&&c.major.isEmerging?3:c.overall>=THR.strong?2:c.overall>=THR.weak?1:0;
+});
+const BYNAME=Object.fromEntries(COUNTRIES.map(c=>[c.name,c]));
+const N=COUNTRIES.length;
+const byTier=id=>COUNTRIES.filter(c=>c.tier===id);
+const tip=document.getElementById("tip");
+function showTip(e,html){tip.innerHTML=html;tip.style.display="block";const w=tip.offsetWidth;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=(e.clientY+14)+"px"}
+function hideTip(){tip.style.display="none"}
+const tchip=t=>`<span class="chip"><i style="background:${t.hex}"></i>${t.name}</span>`;
+const foot="Source: research-team scoring, 0–3 judgements converted to 0–100 (not sourced data), November 2026.";
+
+/* ============ OPTION 1 ============ */
+function mountO1(){
+ const root=document.getElementById("o1root");
+ const cnt=Object.fromEntries(TIERS.map(t=>[t.id,byTier(t.id).length]));
+ const nonMajor=COUNTRIES.filter(c=>c.tier<3);
+ const gap=[...nonMajor].map(c=>{const v=DIMS.map(d=>[d.short,c.dim[d.id]]).sort((a,b)=>b[1]-a[1]);return{c,hi:v[0],lo:v[4],g:v[0][1]-v[4][1]}}).sort((a,b)=>b.g-a.g)[0];
+ const topMid=[...COUNTRIES].filter(c=>c.tier===2).sort((a,b)=>b.overall-a.overall);
+ const lead=DIMS.map(d=>[d.short,[...COUNTRIES].filter(c=>c.tier<4).sort((a,b)=>b.dim[d.id]-a.dim[d.id])[0]]);
+ const leadSame=lead.filter(l=>l[1].name===lead[0][1].name).length;
+ const takes=[
+  [`${cnt[2]} of ${N}`,`countries reach the Strong middle power cut-off (overall ${THR.strong}+). ${cnt[1]} are Weak and ${cnt[0]} fall below ${THR.weak}.`],
+  [`${gap.hi[1]} vs ${gap.lo[1]}`,`${L(gap.c)} has the widest spread outside the top tiers: ${gap.hi[1]} on ${gap.hi[0].toLowerCase()} but ${gap.lo[1]} on ${gap.lo[0].toLowerCase()}. A single tier hides that.`],
+  [`${topMid[0]?L(topMid[0]):""}`,`is the highest-scoring Strong middle power (${topMid[0].overall}). ${topMid.slice(1,3).map(L).join(" and ")} follow. Only ${COUNTRIES.filter(c=>c.tier>=3).length} actors are tested as major powers.`]];
+ root.innerHTML=`
+ <nav class="toc"><b>Contents</b>
+  <a class="on" href="javascript:void 0"><span>1</span>Highlights</a>
+  <a href="javascript:void 0"><span>2</span>The framework</a>
+  <a href="javascript:void 0"><span>3</span>Tiers by country</a>
+  <a href="javascript:void 0"><span>4</span>Dimension profiles</a>
+  <a href="javascript:void 0"><span>5</span>Evidence matrix</a>
+  <a href="javascript:void 0"><span>6</span>Findings &amp; gaps</a>
+  <a href="javascript:void 0"><span>7</span>Methodology</a>
+  <div class="dl"><button>⬇ Data (CSV)</button><button>❝ Cite this report</button><button>↗ Share a figure</button></div>
+ </nav>
+ <div class="doc">
+  <div class="eyebrow">BASE Fellowship · 2026 edition</div>
+  <h3 class="title">Who can shape how AI is governed?</h3>
+  <p class="lede">A criteria-based framework scoring ${N} countries on five dimensions of leverage, from economic weight and compute to diplomatic reach, security weight and governance capacity, and sorting them into tiers.</p>
+  <div class="stats">
+   <div class="stat"><div class="n">${N}</div><div class="l">countries scored</div></div>
+   <div class="stat"><div class="n">5</div><div class="l">dimensions of leverage</div></div>
+   <div class="stat"><div class="n">20</div><div class="l">core criteria (plus 1 proposed)</div></div>
+   <div class="stat"><div class="n">${cnt[4]+cnt[3]}</div><div class="l">actors tested as major powers (${cnt[4]} pass)</div></div>
+  </div>
+  <div class="seg" role="img" aria-label="Countries by tier">${TIERS.filter(t=>cnt[t.id]).map(t=>`<div style="background:${t.hex};color:${onC(t.hex)};flex:${Math.max(cnt[t.id],0.001)}">${cnt[t.id]?cnt[t.id]:""}</div>`).join("")}</div>
+  <div class="segkey">${TIERS.map(t=>`<span class="chip"><i style="background:${t.hex}"></i>${t.name} · ${cnt[t.id]}</span>`).join("")}</div>
+  <h4>Key takeaways</h4>
+  <div class="take">${takes.map((t,i)=>`<div><div class="k">${t[0]}</div><p style="margin:6px 0 0">${t[1]}</p></div>`).join("")}</div>
+  <h4>Figures</h4>
+  <div class="figs">
+   <figure><div class="figtools"><button>PNG</button><button>CSV</button><button>Embed</button></div><svg id="o1map" viewBox="0 0 960 500" style="width:100%;height:auto"></svg>
+    <figcaption><b>Figure 1.</b> Tier by country. Countries without a score are unshaded. ${foot}</figcaption></figure>
+   <figure><div class="figtools"><button>PNG</button><button>CSV</button><button>Embed</button></div><svg id="o1dot" viewBox="0 0 470 500" style="width:100%;height:auto"></svg>
+    <figcaption><b>Figure 2.</b> Dimension profile of the 14 highest-scoring middle powers. Letters mark each dimension; the filled letter is that country's strongest. ${foot}</figcaption></figure>
+  </div>
+ </div>`;
+ // map
+ const svg=d3.select("#o1map"),proj=d3.geoNaturalEarth1().fitExtent([[5,5],[955,495]],{type:"Sphere"}),path=d3.geoPath(proj);
+ svg.append("path").attr("d",path({type:"Sphere"})).attr("fill",TH.paper2);
+ svg.append("g").selectAll("path").data(topojson.feature(WORLD,WORLD.objects.countries).features.filter(f=>f.properties.name!=="Antarctica")).join("path")
+  .attr("d",path).attr("stroke",TH.paper).attr("stroke-width",.5)
+  .attr("fill",f=>BYNAME[f.properties.name]?TI(BYNAME[f.properties.name].tier).hex:TH.nodata)
+  .on("mousemove",(e,f)=>{const c=BYNAME[f.properties.name];if(c)showTip(e,`<b>${esc(L(c))}</b><br>${TI(c.tier).name} · overall ${c.overall}`)}).on("mouseleave",hideTip);
+ svg.append("g").selectAll("circle").data(COUNTRIES.filter(c=>c.marker)).join("circle").attr("cx",c=>proj(c.marker)[0]).attr("cy",c=>proj(c.marker)[1]).attr("r",5).attr("fill",c=>TI(c.tier).hex).attr("stroke",TH.panel).attr("stroke-width",1.5)
+  .on("mousemove",(e,c)=>showTip(e,`<b>${esc(L(c))}</b><br>${TI(c.tier).name} · overall ${c.overall}`)).on("mouseleave",hideTip);
+ // map legend
+ const lg=svg.append("g").attr("transform","translate(18,300)");
+ TIERS.forEach((t,i)=>{lg.append("rect").attr("x",0).attr("y",i*30).attr("width",20).attr("height",20).attr("fill",t.hex);lg.append("text").attr("x",28).attr("y",i*30+16).attr("font-size",19).attr("fill",TH.ink2).text(t.name)});
+ // dot plot
+ const rows=[...COUNTRIES].filter(c=>c.tier<3).sort((a,b)=>b.overall-a.overall).slice(0,14);
+ const s=d3.select("#o1dot"),x=d3.scaleLinear([0,100],[128,450]),rh=33;
+ [0,25,50,75,100].forEach(v=>{s.append("line").attr("x1",x(v)).attr("x2",x(v)).attr("y1",22).attr("y2",22+rows.length*rh).attr("stroke",TH.line);s.append("text").attr("x",x(v)).attr("y",14).attr("text-anchor","middle").attr("font-size",10).attr("fill",TH.muted).text(v)});
+ rows.forEach((c,i)=>{const y=34+i*rh,v=DIMS.map(d=>c.dim[d.id]),mx=Math.max(...v);
+  s.append("rect").attr("x",0).attr("y",y-5).attr("width",5).attr("height",10).attr("fill",TI(c.tier).hex);
+  s.append("text").attr("x",12).attr("y",y+4).attr("font-size",12).attr("fill",TH.ink).text(L(c));
+  s.append("line").attr("x1",x(Math.min(...v))).attr("x2",x(mx)).attr("y1",y).attr("y2",y).attr("stroke",TH.line2).attr("stroke-width",2);
+  DIMS.forEach((d,k)=>{const top=c.dim[d.id]===mx;const g=s.append("g").attr("transform",`translate(${x(c.dim[d.id])},${y})`);
+   g.append("circle").attr("r",8).attr("fill",top?TH.ink:TH.panel).attr("stroke",TH.ink).attr("stroke-width",1.2);
+   g.append("text").attr("text-anchor","middle").attr("dy",3.5).attr("font-size",9.5).attr("font-weight",600).attr("fill",top?TH.panel:TH.ink).text(d.id);
+   g.on("mousemove",e=>showTip(e,`<b>${esc(L(c))}</b><br>${d.name}: ${c.dim[d.id]}`)).on("mouseleave",hideTip)});
+ });
+}
+
+/* ============ OPTION 2 ============ */
+function mountO2(){
+ const root=document.getElementById("o2root");
+ const st={q:"",tiers:new Set([0,1,2,3,4]),region:"",sort:"overall",dir:-1,sel:"Taiwan"};
+ const regions=[...new Set(COUNTRIES.map(c=>c.region))].sort();
+ root.innerHTML=`
+  <div class="cmd"><b>MIDDLE-POWERS / explorer</b><input id="o2q" placeholder="Search country, region or group…"><kbd>/</kbd><span class="sp"></span><span class="st" id="o2count"></span></div>
+  <aside class="rail" id="o2rail"></aside>
+  <div class="tbwrap"><table id="o2tbl"></table></div>
+  <aside class="insp" id="o2insp"></aside>`;
+ const rail=document.getElementById("o2rail");
+ rail.innerHTML=`<h5>Tier</h5>${TIERS.map(t=>`<label><input type="checkbox" data-t="${t.id}" checked><span class="sw" style="background:${t.hex}"></span>${t.short}<span class="c">${byTier(t.id).length}</span></label>`).join("")}
+  <h5>Region</h5><select id="o2reg"><option value="">All regions</option>${regions.map(r=>`<option>${esc(r)}</option>`).join("")}</select>
+  <h5>Score scale</h5><div style="color:#8b96a1;line-height:1.5">Dimension bars show 0–100. Criteria use the team's 0–3 judgement.</div>
+  <h5>Status</h5><span class="badge">Scores: team judgement</span><span class="badge">Source: not recorded</span><span class="badge">Confidence: planned</span>`;
+ const cols=[["rank","#"],["name","Country"],["tier","Tier"],["overall","Overall"],...DIMS.map(d=>[d.id,d.id+" "+({A:"Econ",B:"Comp",C:"Dipl",D:"Sec",E:"Gov"})[d.id]]),["mj","Major test"]];
+ const val=(c,k)=>k==="name"?L(c):k==="tier"?c.tier:k==="overall"?c.overall:k==="mj"?(c.major?c.major.firm:-1):k==="rank"?c.overall:c.dim[k];
+ function rowsNow(){
+  let r=COUNTRIES.filter(c=>st.tiers.has(c.tier)&&(!st.region||c.region===st.region)&&(!st.q||(L(c)+c.region+c.group).toLowerCase().includes(st.q)));
+  const k=st.sort;r.sort((a,b)=>{const x=val(a,k),y=val(b,k);return(typeof x==="string"?x.localeCompare(y):x-y)*st.dir||b.overall-a.overall});return r}
+ function render(){
+  const r=rowsNow();document.getElementById("o2count").textContent=`${r.length} / ${N} countries`;
+  const bar=v=>`<span class="mbw"><i class="mb" style="width:${v*.36}px"></i><span>${v}</span></span>`;
+  document.getElementById("o2tbl").innerHTML=`<thead><tr>${cols.map(([k,n])=>`<th data-k="${k}" class="${st.sort===k?"on":""}">${n}${st.sort===k?(st.dir<0?" ▼":" ▲"):""}</th>`).join("")}</tr></thead><tbody>${
+   r.map((c,i)=>`<tr class="r ${c.name===st.sel?"sel":""}" data-n="${esc(c.name)}"><td class="num">${i+1}</td><td>${esc(L(c))}</td><td><span class="chip"><i style="background:${TI(c.tier).hex};box-shadow:0 0 0 1px rgba(255,255,255,.4)"></i>${TI(c.tier).short}</span></td><td>${bar(c.overall)}</td>${DIMS.map(d=>`<td>${bar(c.dim[d.id])}</td>`).join("")}<td class="num">${c.major?c.major.firm+"–"+c.major.withBorderline+"/"+c.major.total:"—"}</td></tr>`).join("")}</tbody>`;
+  inspect()}
+ function inspect(){
+  const c=BYNAME[st.sel];if(!c){return}
+  const cell=v=>["#26303a","#4b6786","#6f9ac8","#b7d4f2"][v];
+  const flat=CRIT.map(cr=>({cr,v:c.s[cr.dim][cr.i]}));
+  const core=flat.filter(f=>!f.cr.proposed);
+  const hi=[...core].sort((a,b)=>b.v-a.v||a.cr.id.localeCompare(b.cr.id)).slice(0,3),lo=[...core].sort((a,b)=>a.v-b.v||a.cr.id.localeCompare(b.cr.id)).slice(0,3);
+  document.getElementById("o2insp").innerHTML=`<h3>${esc(L(c))}</h3><div class="meta">${esc(c.region)} · ${esc(c.group)}</div>
+   <div class="chip" style="font-size:12.5px"><i style="background:${TI(c.tier).hex};box-shadow:0 0 0 1px rgba(255,255,255,.4)"></i>${TI(c.tier).name} · overall ${c.overall}</div>
+   <h5>Dimensions (0–100)</h5>${DIMS.map(d=>`<div class="dimrow"><span class="mono">${d.id}</span><div class="tr"><i style="width:${c.dim[d.id]}%"></i></div><span class="mono">${c.dim[d.id]}</span></div>`).join("")}
+   <h5>20 criteria, scored 0–3</h5><div class="cells">${DIMS.map(d=>`<div title="${esc(d.name)}">${d.criteria.map((cr,i)=>`<i title="${cr.id} ${esc(cr.name)}: ${c.s[d.id][i]}" style="background:${cell(c.s[d.id][i])};${cr.proposed?"outline:1px dashed #9aa6b1;outline-offset:1px":""}"></i>`).join("")}</div>`).join("")}</div>
+   <div style="color:#7d8893;font-size:11px;margin-top:6px">Dashed = proposed A5, not scored. Darker = lower.</div>
+   <h5>Strongest criteria</h5><ul class="lst">${hi.map(f=>`<li><span>${f.cr.id} ${esc(f.cr.name)}</span><span>${f.v}</span></li>`).join("")}</ul>
+   <h5>Weakest criteria</h5><ul class="lst">${lo.map(f=>`<li><span>${f.cr.id} ${esc(f.cr.name)}</span><span>${f.v}</span></li>`).join("")}</ul>
+   ${c.major?`<h5>Major power test</h5><div>${c.major.firm} firm, ${c.major.withBorderline} with borderline, of ${c.major.total} criteria.</div>`:`<h5>Major power test</h5><div style="color:#8b96a1">Not assessed (pilot covers 9 actors).</div>`}
+   <h5>Evidence</h5><span class="badge">Team judgement, 0–3</span><span class="badge">Source + year: not yet recorded</span><span class="badge">Confidence: planned</span>`}
+ document.getElementById("o2tbl").addEventListener("click",e=>{
+  const th=e.target.closest("th"),tr=e.target.closest("tr.r");
+  if(th){const k=th.dataset.k;if(st.sort===k)st.dir*=-1;else{st.sort=k;st.dir=k==="name"?1:-1}render()}
+  else if(tr){st.sel=tr.dataset.n;render()}});
+ rail.addEventListener("change",e=>{if(e.target.dataset.t!==undefined){const id=+e.target.dataset.t;e.target.checked?st.tiers.add(id):st.tiers.delete(id)}else if(e.target.id==="o2reg")st.region=e.target.value;render()});
+ document.getElementById("o2q").addEventListener("input",e=>{st.q=e.target.value.toLowerCase();render()});
+ render();
+}
+
+/* ============ OPTION 3 ============ */
+function mountO3(){
+ const root=document.getElementById("o3root");
+ const M=MAJOR_RULES.major,E=MAJOR_RULES.emerging;
+ const rules={4:`At least ${M.minTotal} of 20 criteria at the major power level, and the minimum in every dimension (A ${M.minPerDim.A}, B ${M.minPerDim.B}, C ${M.minPerDim.C}, D ${M.minPerDim.D}, E ${M.minPerDim.E}). Tested for 9 pilot actors only.`,
+  3:`${E.minTotal}–${M.minTotal-1} criteria at the major power level (or ${M.minTotal}+ but short of a dimension minimum). A watchlist.`,
+  2:`Overall score ${THR.strong} or more.`,1:`Overall score ${THR.weak} to ${THR.strong-1}.`,0:`Overall score under ${THR.weak}.`};
+ const scale=[["0","Minimal"],["1","Limited"],["2","Significant"],["3","Leading, globally significant"]];
+ root.innerHTML=`
+ <div class="hero"><div><small>BASE Fellowship · Research framework</small><h3>What makes a country an AI middle power?</h3></div>
+  <p>${esc(DEFINITION)}</p></div>
+ <div class="step"><div class="no">01</div><div><h4>Define the five levers</h4><p class="d">We measure leverage over AI along five dimensions. Each is built from 3 to 5 criteria, 20 in total, with one more (A5) proposed.</p>
+  <div class="pillars">${DIMS.map(d=>`<div class="pil"><div class="L">${d.id}</div><div class="nm">${esc(d.name)}</div><ul>${d.criteria.map(c=>`<li class="${c.proposed?"pr":""}"><b>${c.id}</b><span>${esc(c.name)}${c.proposed?" (proposed)":""}</span></li>`).join("")}</ul></div>`).join("")}</div></div></div>
+ <div class="step"><div class="no">02</div><div><h4>Score each criterion 0–3</h4><p class="d">The team judges each country on each criterion, citing a reference source family for the measure. These are judgements today. The plan is to replace them with sourced data wherever the measure allows.</p>
+  <div class="scale">${scale.map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join("")}</div>
+  <div class="eq">dimension score = mean of its criteria ÷ 3 × 100 &nbsp;·&nbsp; overall = mean of the five dimensions</div></div></div>
+ <div class="step"><div class="no">03</div><div><h4>Sort countries into tiers</h4><p class="d">The major power test runs first for 9 pilot actors. Everyone else is placed by overall score. Colour is always paired with the tier name.</p>
+  <div class="ladder">${TIERS.map(t=>{const l=byTier(t.id).sort((a,b)=>b.overall-a.overall);return`<div class="rung" style="border-left-color:${t.hex}"><div class="h"><b>${t.name}</b><em>${l.length}</em><span>${rules[t.id]}</span></div><div class="chips">${l.length?l.map(c=>`<span>${esc(L(c))} ${c.overall}</span>`).join(""):`<span style="border-style:dashed">No country in this tier yet</span>`}</div></div>`}).join("")}</div></div></div>
+ <div class="step"><div class="no">04</div><div><h4>Read it with care</h4><p class="d">A tier is a summary of five very different scores. Use the dimension view before drawing conclusions. These decisions are still open with our mentor.</p>
+  <div class="qs"><div><b>Weighting</b>Dimensions are weighted equally. Alternatives include per-criterion weights, expert-panel weights and a sensitivity analysis.</div><div><b>Cut-offs</b>The ${THR.strong} / ${THR.weak} tier boundaries are working values. How to set them is undecided.</div><div><b>Coverage</b>The ${N}-country test set was chosen by judgement, not by a sampling rule.</div><div><b>Labour and data supply (A5)</b>Proposed as a criterion. Not scored until the team decides.</div><div><b>Major power levels</b>Thresholds are proposals to test, and some are still qualitative.</div><div><b>Outside evidence</b>Whether and how outsiders can submit scores or sources is open.</div></div></div></div>
+ <div class="foot">${foot} Thresholds for the major power tier follow the team's criteria spec (Ajah, Nov 2026) and are proposals.</div>`;
+}
+
+/* ============ OPTION 4 ============ */
+function mountO4(){
+ const root=document.getElementById("o4root");
+ const st={sort:"overall",group:false};
+ const ramp=TH.ramp,txt=ramp.map(onC);
+ root.innerHTML=`
+  <div class="hd"><div><h3>Evidence matrix</h3><p>${N} countries × 20 core criteria (plus proposed A5). Each cell is the team's 0–3 judgement. Dashed outline marks the 9 major-power pilot actors.</p></div>
+   <div class="ctl"><span>Sort</span><span id="o4sorts"></span><button id="o4g">Group by tier</button><span class="ramp">${[0,1,2,3].map(i=>`<span><i style="background:${ramp[i]};color:${txt[i]}">${i}</i></span>`).join("")}</span></div></div>
+  <div class="grid"><table id="o4tbl"></table></div>
+  <div class="key">${DIMS.map(d=>`<div><b>${d.id} · ${esc(d.name)}</b>${d.criteria.map(c=>`<span><code>${c.id}</code>${esc(c.name)}${c.proposed?" (proposed)":""}</span>`).join("")}</div>`).join("")}</div>
+  <p class="honest">${foot} Hover a cell for its criterion and reference source family.</p>`;
+ const sorts=[["overall","Overall"],...DIMS.map(d=>[d.id,d.id+" "+d.short]),["region","Region"],["name","A–Z"]];
+ document.getElementById("o4sorts").innerHTML=sorts.map(([k,n])=>`<button data-k="${k}" class="${k===st.sort?"on":""}">${n}</button>`).join(" ");
+ const cmpf=k=>(a,b)=>k==="overall"?b.overall-a.overall:k==="region"?a.region.localeCompare(b.region)||b.overall-a.overall:k==="name"?L(a).localeCompare(L(b)):b.dim[k]-a.dim[k]||b.overall-a.overall;
+ function render(){
+  const list=[...COUNTRIES].sort(cmpf(st.sort));
+  const head=`<thead><tr class="g"><th class="lab"></th>${DIMS.map(d=>`<th colspan="${d.criteria.length}">${d.id} · ${esc(d.short)}</th>`).join("")}<th class="sum" style="text-align:left;text-indent:10px">Overall · tier</th></tr>
+   <tr class="c"><th class="lab"></th>${CRIT.map(c=>`<th title="${esc(c.name)}">${c.id}</th>`).join("")}<th></th></tr></thead>`;
+  const row=c=>`<tr data-n="${esc(c.name)}"><td class="lab">${esc(L(c))}</td>${CRIT.map((cr,k)=>{const v=c.s[cr.dim][cr.i];return`<td class="cell ${c.major?"pr":""}" data-c="${k}" data-v="${v}" style="background:${ramp[v]};color:${txt[v]};${cr.proposed?"opacity:.55":""}">${v}</td>`}).join("")}<td class="sum"><i class="ob" style="width:${c.overall*.8}px"></i>${c.overall} <span class="chip" style="margin-left:6px"><i style="background:${TI(c.tier).hex}"></i>${TI(c.tier).short}</span></td></tr>`;
+  let body="";
+  if(st.group){TIERS.forEach(t=>{const l=list.filter(c=>c.tier===t.id);if(l.length)body+=`<tr class="grp"><td colspan="23"><span class="chip"><i style="background:${t.hex}"></i>${t.name} · ${l.length}</span></td></tr>`+l.map(row).join("")})}
+  else body=list.map(row).join("");
+  document.getElementById("o4tbl").innerHTML=head+"<tbody>"+body+"</tbody>";
+ }
+ render();
+ document.getElementById("o4sorts").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.sort=b.dataset.k;[...e.currentTarget.children].forEach(x=>x.classList.toggle("on",x===b));render()});
+ document.getElementById("o4g").addEventListener("click",e=>{st.group=!st.group;e.target.classList.toggle("on",st.group);render()});
+ const tbl=document.getElementById("o4tbl");let hc=-1;
+ tbl.addEventListener("mousemove",e=>{const td=e.target.closest("td.cell");if(!td){hideTip();return}
+  const k=+td.dataset.c,cr=CRIT[k],c=BYNAME[td.parentNode.dataset.n];
+  showTip(e,`<b>${esc(L(c))}</b><br>${cr.id} ${esc(cr.name)}: <b>${td.dataset.v}</b> / 3<br><span style="color:#bbb">${esc(cr.ref)}</span>${cr.proposed?"<br><i>Proposed criterion, not scored</i>":""}`);
+  if(hc!==k){tbl.querySelectorAll(".hc").forEach(x=>x.classList.remove("hc"));tbl.querySelectorAll(`td[data-c="${k}"]`).forEach(x=>x.classList.add("hc"));hc=k}});
+ tbl.addEventListener("mouseleave",()=>{hideTip();tbl.querySelectorAll(".hc").forEach(x=>x.classList.remove("hc"));hc=-1});
+}
+
+/* ============ OPTION 5 ============ */
+function mountO5(){
+ const root=document.getElementById("o5root");
+ const lenses=[["Compute × governance","B","E","Who can both build and govern AI?"],["Security × diplomacy","D","C","Hard power versus convening power"],["Economy × compute","A","B","Does economic weight translate to compute?"],["Diplomacy × governance","C","E","Who turns influence into AI rules?"]];
+ const st={x:"B",y:"E",lens:0,sel:"Taiwan",hover:null};
+ const dn=Object.fromEntries(DIMS.map(d=>[d.id,d]));
+ root.innerHTML=`<div class="main"><h3 id="o5h"></h3><p class="sub" id="o5s"></p>
+   <div class="lens" id="o5lens">${lenses.map((l,i)=>`<button data-i="${i}">${l[0]}</button>`).join("")}</div>
+   <div class="axes"><span>X</span><select id="o5x">${DIMS.map(d=>`<option value="${d.id}">${d.id} · ${d.name}</option>`).join("")}</select><span>Y</span><select id="o5y">${DIMS.map(d=>`<option value="${d.id}">${d.id} · ${d.name}</option>`).join("")}</select><span style="margin-left:auto">Size = overall score</span></div>
+   <svg id="o5svg" viewBox="0 0 760 520"></svg>
+   <div class="legend">${TIERS.map(t=>`<span class="chip"><i style="background:${t.hex}"></i>${t.name}</span>`).join("")}</div>
+   <div class="src">${foot}</div></div>
+  <aside class="side" id="o5side"></aside>`;
+ const svg=d3.select("#o5svg"),m={l:56,r:16,t:14,b:46},W=760,H=520,x=d3.scaleLinear([0,100],[m.l,W-m.r]),y=d3.scaleLinear([0,100],[H-m.b,m.t]),r=d3.scaleSqrt([0,100],[3.5,13]);
+ const order=[...COUNTRIES].sort((a,b)=>b.overall-a.overall);
+ function draw(){
+  svg.selectAll("*").remove();
+  const X=st.x,Y=st.y;
+  svg.append("rect").attr("x",x(50)).attr("y",y(100)).attr("width",x(100)-x(50)).attr("height",y(50)-y(100)).attr("fill",TH.paper2);
+  [0,25,50,75,100].forEach(v=>{svg.append("line").attr("x1",x(v)).attr("x2",x(v)).attr("y1",y(0)).attr("y2",y(100)).attr("stroke",v===50?TH.line2:TH.line).attr("stroke-dasharray",v===50?"4 3":null);
+   svg.append("line").attr("y1",y(v)).attr("y2",y(v)).attr("x1",x(0)).attr("x2",x(100)).attr("stroke",v===50?TH.line2:TH.line).attr("stroke-dasharray",v===50?"4 3":null);
+   svg.append("text").attr("x",x(v)).attr("y",y(0)+16).attr("text-anchor","middle").attr("font-size",11).attr("fill",TH.muted).text(v);
+   svg.append("text").attr("x",x(0)-8).attr("y",y(v)+4).attr("text-anchor","end").attr("font-size",11).attr("fill",TH.muted).text(v)});
+  svg.append("text").attr("x",(x(0)+x(100))/2).attr("y",H-8).attr("text-anchor","middle").attr("font-size",12.5).attr("font-weight",600).attr("fill",TH.ink).text(`${dn[X].name} →`);
+  svg.append("text").attr("transform",`translate(14,${(y(0)+y(100))/2}) rotate(-90)`).attr("text-anchor","middle").attr("font-size",12.5).attr("font-weight",600).attr("fill",TH.ink).text(`${dn[Y].name} →`);
+  svg.append("text").attr("x",x(100)-6).attr("y",y(100)+16).attr("text-anchor","end").attr("font-size",11).attr("font-weight",600).attr("fill",TH.muted).text("HIGH ON BOTH");
+  svg.append("text").attr("x",x(0)+8).attr("y",y(0)-8).attr("font-size",11).attr("font-weight",600).attr("fill",TH.muted).text("LOW ON BOTH");
+  const pts=svg.append("g").selectAll("circle").data([...COUNTRIES].sort((a,b)=>b.overall-a.overall)).join("circle")
+   .attr("cx",c=>x(c.dim[X])).attr("cy",c=>y(c.dim[Y])).attr("r",c=>r(c.overall)).attr("fill",c=>TI(c.tier).hex).attr("fill-opacity",1)
+   .attr("stroke",c=>c.name===st.sel?TH.ink:TH.panel).attr("stroke-width",c=>c.name===st.sel?2.5:1).style("cursor","pointer")
+   .on("mousemove",(e,c)=>showTip(e,`<b>${esc(L(c))}</b><br>${TI(c.tier).name} · overall ${c.overall}<br>${dn[X].short} ${c.dim[X]} · ${dn[Y].short} ${c.dim[Y]}`)).on("mouseleave",hideTip)
+   .on("click",(e,c)=>{st.sel=c.name;draw();side()});
+  // greedy labels: selected first, then highest overall, skipping overlaps
+  const placed=[];const lab=[];
+  const cand=[BYNAME[st.sel],...order.filter(c=>c.name!==st.sel)];
+  cand.forEach((c,i)=>{if(!c)return;if(i>0&&lab.length>=24&&c.name!==st.sel)return;
+   const t=L(c),w=t.length*6.2+4,px=x(c.dim[X]),py=y(c.dim[Y]),rr=r(c.overall);
+   const opts=[[px+rr+3,py+4,"start"],[px-rr-3,py+4,"end"],[px,py-rr-4,"middle"],[px,py+rr+12,"middle"]];
+   for(const [lx,ly,a] of opts){const x0=a==="start"?lx:a==="end"?lx-w:lx-w/2;const b={x0,x1:x0+w,y0:ly-11,y1:ly+3};
+    if(b.x0<m.l-4||b.x1>W-4||b.y0<4)continue;
+    if(placed.some(p=>b.x0<p.x1&&b.x1>p.x0&&b.y0<p.y1&&b.y1>p.y0))continue;
+    if(COUNTRIES.some(o=>{if(o===c)return false;const ox=x(o.dim[X]),oy=y(o.dim[Y]),or=r(o.overall)+1;return b.x0<ox+or&&b.x1>ox-or&&b.y0<oy+or&&b.y1>oy-or}))continue;
+    placed.push(b);lab.push({t,lx,ly,a,sel:c.name===st.sel});break}});
+  svg.append("g").selectAll("text").data(lab).join("text").attr("x",d=>d.lx).attr("y",d=>d.ly).attr("text-anchor",d=>d.a).attr("font-size",11).attr("font-weight",d=>d.sel?700:500).attr("fill",TH.ink)
+   .attr("paint-order","stroke").attr("stroke",TH.panel).attr("stroke-width",3).text(d=>d.t);
+ }
+ function head(){const l=lenses[st.lens];const custom=st.lens<0;
+  document.getElementById("o5h").textContent=custom?`${dn[st.x].name} versus ${dn[st.y].name}`:l[3];
+  document.getElementById("o5s").textContent=custom?"Custom axes. Each dot is a country; size is overall score.":`x: ${dn[st.x].name}. y: ${dn[st.y].name}. Each dot is a country; size is overall score.`;
+  [...document.getElementById("o5lens").children].forEach((b,i)=>b.classList.toggle("on",i===st.lens))}
+ function side(){
+  const X=st.x,Y=st.y,both=COUNTRIES.filter(c=>c.dim[X]>=50&&c.dim[Y]>=50).sort((a,b)=>b.dim[X]+b.dim[Y]-a.dim[X]-a.dim[Y]);
+  const off=[...COUNTRIES].filter(c=>c.tier<3).map(c=>({c,d:c.dim[X]-c.dim[Y]})).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,3);
+  const c=BYNAME[st.sel];
+  document.getElementById("o5side").innerHTML=`
+   <h5>Reading this view</h5>
+   <p><b>${both.length} of ${N}</b> countries score 50 or more on both axes${both.length?`: ${both.slice(0,7).map(L).join(", ")}${both.length>7?` and ${both.length-7} more`:""}`:""}.</p>
+   <p>Largest gaps between the two axes (excluding the major power tiers):</p>
+   <ol>${off.map(o=>`<li>${esc(L(o.c))}: ${o.c.dim[X]} on ${dn[X].short.toLowerCase()}, ${o.c.dim[Y]} on ${dn[Y].short.toLowerCase()}</li>`).join("")}</ol>
+   <div class="box" style="margin-top:16px"><h5>Selected</h5><h4>${esc(L(c))}</h4>
+    <div class="chip" style="margin-bottom:8px"><i style="background:${TI(c.tier).hex}"></i>${TI(c.tier).name} · overall ${c.overall}</div>
+    ${DIMS.map(d=>`<div class="lol"><span>${d.short}</span><div class="tr"><i style="left:${c.dim[d.id]}%${d.id===X||d.id===Y?";outline:2px solid #1c5cab;outline-offset:1px":""}"></i></div><b>${c.dim[d.id]}</b></div>`).join("")}</div>
+   <p class="src">Dimension scores are means of 0–3 team judgements. A point's tier can differ from its position because the major power test runs first and the overall score averages all five dimensions.</p>`}
+ document.getElementById("o5lens").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.lens=+b.dataset.i;st.x=lenses[st.lens][1];st.y=lenses[st.lens][2];sync()});
+ document.getElementById("o5x").addEventListener("change",e=>{st.x=e.target.value;st.lens=-1;sync()});
+ document.getElementById("o5y").addEventListener("change",e=>{st.y=e.target.value;st.lens=-1;sync()});
+ function sync(){document.getElementById("o5x").value=st.x;document.getElementById("o5y").value=st.y;head();draw();side()}
+ sync();
+}
+
+/* ============ palettes ============ */
+const light={paper:"#fbfaf6",paper2:"#f4f2ec",panel:"#ffffff",ink:"#1d1d1b",ink2:"#55534e",muted:"#8a877f",line:"#e3e0d8",line2:"#d9d4c7",accent:"#1c5cab",hero:"#1d1d1b",heroink:"#f4f1ea",herosub:"#d4d0c4",hover:"#f3f7fd",nodata:"#e3e0d8"};
+const THEMES=[
+ {id:"scholar",name:"Scholarly paper",note:"The current site palette on warm paper. Plum, amber, forest, blue, aqua.",min:"14.5",
+  v:light,tiers:["#6b2d8f","#c98000","#0c4815","#4f83ce","#33c0c7"],ramp:["#f1efe8","#cfe0f5","#6aa0e0","#1c4f93"]},
+ {id:"ink",name:"Ink & signal",note:"Cool grey-white surfaces. Crimson and orange for the powers, a navy-to-pale-blue ladder for the middle tiers.",min:"13.6",
+  v:{...light,paper:"#f7f9fb",paper2:"#eef2f6",ink:"#14202e",ink2:"#4a5a6b",muted:"#7d8a98",line:"#dde3ea",line2:"#cfd7e0",accent:"#0b2a50",hero:"#0b2a50",heroink:"#f2f6fb",herosub:"#b8c8dc",hover:"#eef4fb",nodata:"#eef0f3"},
+  tiers:["#c0284f","#e8940a","#0b2a50","#5a8fcf","#8fbbe8"],ramp:["#eef2f6","#c9d6e6","#7d9bc4","#1f3f73"]},
+ {id:"teal",name:"Teal lab",note:"Clean lab look. Indigo and burnt orange for the powers, deep teal to mint for the middle tiers.",min:"12.9",
+  v:{...light,paper:"#f6faf9",paper2:"#ebf2f0",ink:"#10231f",ink2:"#44605a",muted:"#7a918c",line:"#d9e5e2",line2:"#c8d9d5",accent:"#00594f",hero:"#10312c",heroink:"#eef7f4",herosub:"#b3d0c9",hover:"#ecf6f3",nodata:"#edf1ef"},
+  tiers:["#3b1f6e","#d9622b","#00594f","#3a9bb0","#8fd1bd"],ramp:["#ebf2f0","#c4dfd8","#6bb3a6","#0b6b5e"]},
+ {id:"warm",name:"Warm editorial",note:"Cream paper and magazine tones. Raspberry and ochre for the powers, deep green to sea-blue for the middle tiers.",min:"12.0",
+  v:{...light,paper:"#fbf6ec",paper2:"#f3ecdc",ink:"#2a2118",ink2:"#6a5b4a",muted:"#9a8b78",line:"#e7dcc6",line2:"#dccfb3",accent:"#b5365f",hero:"#2a2118",heroink:"#fbf6ec",herosub:"#d6c9b0",hover:"#f8efd9",nodata:"#f0ebe0"},
+  tiers:["#b5365f","#e0a526","#123d2b","#6f93b8","#8cc3cc"],ramp:["#f3ecdc","#ecd9b0","#d19a45","#7a4a10"]},
+ {id:"night",name:"Night",note:"Dark surfaces for long sessions and talks. Tier colours are lighter versions chosen for dark backgrounds.",min:"11.3",
+  v:{paper:"#12161b",paper2:"#181e25",panel:"#1b222a",ink:"#e8ecef",ink2:"#b4bdc6",muted:"#8794a0",line:"#2c3640",line2:"#36424e",accent:"#7fb0ff",hero:"#0b0e12",heroink:"#e8ecef",herosub:"#aab4be",hover:"#222c36",nodata:"#2c3640"},
+  tiers:["#c77df0","#ffb020","#7be0a0","#3a64d8","#dcecf5"],ramp:["#1f2833","#2f4b6c","#5b88b8","#a9cdf2"]}
+];
+let themeId="scholar";
+function setTheme(id){
+ const t=THEMES.find(x=>x.id===id);themeId=id;
+ Object.assign(TH,t.v,{ramp:t.ramp});
+ TIERS.forEach((x,i)=>x.hex=t.tiers[i]);
+ document.querySelectorAll(".frame").forEach(f=>{Object.entries(t.v).forEach(([k,v])=>f.style.setProperty("--"+k,v));
+  t.tiers.forEach((h,i)=>f.style.setProperty("--t"+(4-i),h))});
+ mountO1();mountO2();mountO3();mountO4();mountO5();
+ document.querySelectorAll(".pal").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
+ document.querySelectorAll("#pk button").forEach(b=>b.classList.toggle("on",b.dataset.id===id));
+}
+document.getElementById("pals").innerHTML=THEMES.map(t=>`<button class="pal" data-id="${t.id}"><b>${t.name}</b>
+ <div class="sw">${t.tiers.map(h=>`<i style="background:${h}"></i>`).join("")}</div>
+ <div class="rp">${t.ramp.map(h=>`<i style="background:${h}"></i>`).join("")}</div>
+ <div class="sf"><i style="background:${t.v.paper}"></i><i style="background:${t.v.panel}"></i><i style="background:${t.v.hero}"></i><i style="background:${t.v.accent}"></i></div>
+ <small>${t.note}</small><em>min ΔE ${t.min} · colour-blind tested</em></button>`).join("");
+document.getElementById("pk").insertAdjacentHTML("beforeend",THEMES.map(t=>`<button data-id="${t.id}" title="${t.name}" aria-label="${t.name} palette">${t.tiers.map(h=>`<i style="background:${h}"></i>`).join("")}</button>`).join(""));
+document.getElementById("pals").addEventListener("click",e=>{const b=e.target.closest(".pal");if(b)setTheme(b.dataset.id)});
+document.getElementById("pk").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setTheme(b.dataset.id)});
+setTheme((THEMES.find(t=>t.id===new URLSearchParams(location.search).get("theme"))||THEMES[0]).id);
+</script>
+</body>
+</html>
