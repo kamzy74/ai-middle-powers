@@ -46,20 +46,93 @@ const byName = Object.fromEntries(COUNTRIES.map(c=>[c.name,c]));
 
 /* ---------- MAP ---------- */
 const svg = d3.select("#map");
-const proj = d3.geoNaturalEarth1().fitExtent([[5,5],[955,495]], {type:"Sphere"});
+const MAP_W = 960, MAP_H = 500;
+const flatProj  = d3.geoNaturalEarth1().fitExtent([[5,5],[955,495]], {type:"Sphere"});
+const GLOBE_R = 232, GLOBE_ROT = [-10,-22];
+const globeProj = d3.geoOrthographic().translate([MAP_W/2, MAP_H/2]).scale(GLOBE_R).clipAngle(90).rotate(GLOBE_ROT);
+let proj = flatProj, mapView = "flat", globeK = 1;
 const path = d3.geoPath(proj);
 const feats = topojson.feature(WORLD, WORLD.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
-svg.append("path").attr("d", path({type:"Sphere"})).attr("fill","#fbfaf7");
-const gC = svg.append("g");
-const countryPaths = gC.selectAll("path").data(feats).join("path")
-  .attr("class", "c")
-  .attr("d", path);
-const markers = svg.append("g").selectAll("circle").data(COUNTRIES.filter(c=>c.marker)).join("circle")
-  .attr("class","mk").attr("r",6).attr("cx",c=>proj(c.marker)[0]).attr("cy",c=>proj(c.marker)[1]);
-
+const gZ = svg.append("g");   // everything on the map lives in this group so zoom and pan move it together
+const oceanP = gZ.append("path").attr("class","ocean").datum({type:"Sphere"});
+const gridP  = gZ.append("path").attr("class","grid").datum(d3.geoGraticule10());
+const gC = gZ.append("g");
+const countryPaths = gC.selectAll("path").data(feats).join("path").attr("class", "c");
+const markers = gZ.append("g").selectAll("circle").data(COUNTRIES.filter(c=>c.marker)).join("circle")
+  .attr("class","mk").attr("r",6);
 // Bloc members too small for the 110m map (Malta) are drawn as dots, shown only in bloc view.
-const blocMarkers = svg.append("g").selectAll("circle").data(Object.entries(EU_BLOC.markers)).join("circle")
-  .attr("class","mk").attr("r",6).attr("cx",d=>proj(d[1])[0]).attr("cy",d=>proj(d[1])[1]);
+const blocMarkers = gZ.append("g").selectAll("circle").data(Object.entries(EU_BLOC.markers)).join("circle")
+  .attr("class","mk").attr("r",6);
+const gridOn = () => document.getElementById("gridToggle").checked;
+// Draw everything with the current projection. On the globe, dots on the far side are hidden.
+function drawMap(){
+  path.projection(proj);
+  oceanP.attr("d", path); gridP.attr("d", path).attr("display", gridOn() ? null : "none");
+  countryPaths.attr("d", path);
+  const c0 = mapView==="globe" ? proj.invert([MAP_W/2, MAP_H/2]) : null;
+  const place = (sel, ll) => sel.attr("cx", d=>proj(ll(d))[0]).attr("cy", d=>proj(ll(d))[1])
+    .attr("visibility", d => c0 && d3.geoDistance(ll(d), c0) > Math.PI/2 ? "hidden" : null);
+  place(markers, c=>c.marker); place(blocMarkers, d=>d[1]);
+}
+drawMap();
+
+/* Zoom and pan. Flat map: scroll or pinch to zoom, drag to pan. Globe: scroll to zoom, drag to rotate. */
+const zoomReset = document.getElementById("zoomReset");
+const dotR = k => { const r = 6 / k; markers.attr("r", r); blocMarkers.attr("r", r); };
+const zoom = d3.zoom().scaleExtent([1, 8]).translateExtent([[0,0],[MAP_W,MAP_H]]).extent([[0,0],[MAP_W,MAP_H]])
+  .filter(e => !e.button && e.type!=="dblclick")
+  .on("zoom", e => { gZ.attr("transform", e.transform); dotR(e.transform.k); zoomReset.disabled = e.transform.k === 1; });
+const globeZoom = d3.zoom().scaleExtent([0.8, 6])
+  .filter(e => e.type==="wheel" || (e.touches && e.touches.length>1))
+  .on("zoom", e => { globeK = e.transform.k; globeProj.scale(GLOBE_R*globeK); dotR(1); drawMap(); zoomReset.disabled = false; });
+const globeDrag = d3.drag().on("start", function(e){ this.__r = globeProj.rotate(); this.__p = [e.x, e.y]; })
+  .on("drag", function(e){
+    const sens = 0.28 / globeK, r = this.__r;
+    globeProj.rotate([r[0] + (e.x-this.__p[0])*sens, Math.max(-90, Math.min(90, r[1] - (e.y-this.__p[1])*sens)), r[2]]);
+    drawMap();
+  });
+function bindInteraction(){
+  svg.on(".zoom", null).on(".drag", null);
+  if (mapView==="globe"){ svg.call(globeZoom).call(globeDrag).style("cursor","grab"); svg.node().__zoom = d3.zoomIdentity.scale(globeK); }
+  else { svg.call(zoom).style("cursor",null); }
+}
+function setView(v){
+  mapView = v; svg.node().__zoom = d3.zoomIdentity;
+  if (v==="globe"){ globeK = 1; globeProj.scale(GLOBE_R).rotate(GLOBE_ROT); proj = globeProj; gZ.attr("transform", null); zoomReset.disabled = false; }
+  else { proj = flatProj; gZ.attr("transform", null); zoomReset.disabled = true; }
+  dotR(1); bindInteraction(); drawMap();
+  document.querySelectorAll("#viewSeg button").forEach(b=>{ b.classList.toggle("on", b.dataset.v===v); b.setAttribute("aria-pressed", b.dataset.v===v); });
+  document.getElementById("mapHint").innerHTML = v==="globe"
+    ? "Click a country to open its card. Scroll to zoom, drag to rotate. Selecting a country turns the globe to it."
+    : "Click a country to open its card. Scroll to zoom, drag to pan.";
+  document.getElementById("map").setAttribute("aria-label", v==="globe" ? "Rotating globe of AI middle-power tiers" : "World map of AI middle-power tiers");
+}
+// Turn the globe to face a country (no effect on the flat map).
+function faceCountry(name){
+  if (mapView!=="globe") return;
+  const f = feats.find(x=>x.properties.name===name), c = byName[name];
+  const ll = c && c.marker ? c.marker : f ? d3.geoCentroid(f) : null;
+  if (!ll) return;
+  const from = globeProj.rotate(), to = [-ll[0], Math.max(-60, Math.min(60, -ll[1])), 0];
+  const i = d3.interpolate(from, to);
+  svg.transition("face").duration(700).tween("rot", () => t => { globeProj.rotate(i(t)); drawMap(); });
+}
+document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => setView(b.dataset.v));
+document.getElementById("gridToggle").onchange = drawMap;
+{ const dl = document.getElementById("mapFindList"), find = document.getElementById("mapFind");
+  dl.innerHTML = COUNTRIES.map(c=>`<option value="${esc(c.label)}">`).join("");
+  find.onchange = () => { const c = COUNTRIES.find(x=>x.label.toLowerCase()===find.value.trim().toLowerCase()); if (c){ select(c.name); find.value=""; find.blur(); } }; }
+const zoomBy = f => mapView==="globe" ? svg.transition().duration(200).call(globeZoom.scaleBy, f) : svg.transition().duration(200).call(zoom.scaleBy, f);
+document.getElementById("zoomIn").onclick  = () => zoomBy(1.6);
+document.getElementById("zoomOut").onclick = () => zoomBy(1/1.6);
+zoomReset.onclick = () => {
+  if (mapView==="globe"){
+    const i = d3.interpolate(globeProj.rotate(), GLOBE_ROT), k0 = globeK;
+    svg.transition().duration(350).tween("reset", () => t => { globeK = k0 + (1-k0)*t; globeProj.scale(GLOBE_R*globeK).rotate(i(t)); drawMap(); })
+      .on("end", () => svg.node().__zoom = d3.zoomIdentity);
+  } else svg.transition().duration(250).call(zoom.transform, d3.zoomIdentity);
+};
+setView("flat");
 
 const seq = d3.scaleQuantize().domain([0,100]).range(["#cde2fb","#86b6ef","#3987e5","#1c5cab","#0d366b"]);
 const colorBy = document.getElementById("colorBy");
@@ -67,8 +140,8 @@ colorBy.innerHTML = `<option value="tier">Overall tier</option>` + DIMENSIONS.ma
 colorBy.onchange = renderMap;
 
 function fillFor(c){
-  if (!c) return "var(--none)";
-  if (c.isBloc) return colorBy.value==="tier" ? BLOC_TIER.hex : "var(--none)";   // the bloc has no dimension scores
+  if (!c) return "var(--mapnone)";
+  if (c.isBloc) return colorBy.value==="tier" ? BLOC_TIER.hex : "var(--mapnone)";   // the bloc has no dimension scores
   return colorBy.value==="tier" ? tierOf(c.tier).hex : seq(c.dim[colorBy.value]);
 }
 function renderMap(){
@@ -83,10 +156,10 @@ function renderMap(){
   if (colorBy.value==="tier"){
     lg.innerHTML = TIERS.map(t=>`<span><i style="background:${t.hex}"></i>${t.name}</span>`).join("")
       + (blocOn ? `<span><i style="background:${BLOC_TIER.hex}"></i>${BLOC_TIER.name}</span>` : "")
-      + `<span><i style="background:#e6e3dc"></i>Not yet scored</span>`;
+      + `<span><i style="background:var(--mapnone);box-shadow:inset 0 0 0 1px #bfcbd9"></i>Not yet scored</span>`;
   } else {
     const d = DIMENSIONS.find(x=>x.id===colorBy.value);
-    lg.innerHTML = `<span style="color:var(--ink)">${d.name} score</span>` + seq.range().map((col,i)=>`<span><i style="background:${col}"></i>${i*20}–${i===4?100:i*20+19}</span>`).join("") + `<span><i style="background:#e6e3dc"></i>Not yet scored</span>`;
+    lg.innerHTML = `<span style="color:var(--ink)">${d.name} score</span>` + seq.range().map((col,i)=>`<span><i style="background:${col}"></i>${i*20}–${i===4?100:i*20+19}</span>`).join("") + `<span><i style="background:var(--mapnone);box-shadow:inset 0 0 0 1px #bfcbd9"></i>Not yet scored</span>`;
   }
 }
 const tip = document.getElementById("tip");
@@ -108,7 +181,7 @@ document.getElementById("blocToggle").onchange = e => {
 
 /* ---------- COUNTRY CARD ---------- */
 function select(name){
-  selected = name; renderMap(); renderCard(); mxMarkSelected(); renderTradeoffs(); renderTable();
+  selected = name; renderMap(); renderCard(); mxMarkSelected(); renderTradeoffs(); renderTable(); faceCountry(name);
   if (location.hash!=="#map" && location.hash!=="") location.hash="map";
 }
 function dots(v){ return "<b>"+"●".repeat(v)+"</b><s>"+"●".repeat(3-v)+"</s>"; }
@@ -237,7 +310,7 @@ function toast(m){ const t=document.getElementById("toast"); t.textContent=m; t.
 
 /* ---------- EVIDENCE MATRIX ---------- */
 // All countries x all criteria. Cell colour = the 0-3 judgement; the number is always printed in the cell. Criteria switched off in Scoring settings stay visible but faded.
-const MX_RAMP = ["#f1efe8","#cfe0f5","#6aa0e0","#1c4f93"];
+const MX_RAMP = ["#e9eef4","#cfe0f5","#6aa0e0","#1c4f93"];
 const MX_CRIT = DIMENSIONS.flatMap(d=>d.criteria.map((cr,i)=>({...cr, dim:d.id, i})));
 let mxSort = "overall", mxGroup = false;
 const MX_SORTS = [["overall","Overall"], ...DIMENSIONS.map(d=>[d.id, d.id+". "+d.short]), ["region","Region"], ["label","A–Z"]];
@@ -315,11 +388,11 @@ function renderTradeoffs(){
   const x=d3.scaleLinear([0,100],[m.l,W-m.r]), y=d3.scaleLinear([0,100],[H-m.b,m.t]), r=d3.scaleSqrt([0,100],[3.5,12]);
   const svg=d3.select("#txSvg"); svg.selectAll("*").remove();
   const css=getComputedStyle(document.documentElement), ink=css.getPropertyValue("--ink").trim(), ink2=css.getPropertyValue("--ink2").trim(), muted=css.getPropertyValue("--muted").trim(), line=css.getPropertyValue("--line").trim();
-  svg.append("rect").attr("x",x(50)).attr("y",y(100)).attr("width",x(100)-x(50)).attr("height",y(50)-y(100)).attr("fill","#f3f0e6");
+  svg.append("rect").attr("x",x(50)).attr("y",y(100)).attr("width",x(100)-x(50)).attr("height",y(50)-y(100)).attr("fill","#eef3f9");
   [0,25,50,75,100].forEach(v=>{
     const mid = v===50;
-    svg.append("line").attr("x1",x(v)).attr("x2",x(v)).attr("y1",y(0)).attr("y2",y(100)).attr("stroke",mid?"#bdb8a8":line).attr("stroke-dasharray",mid?"4 3":null);
-    svg.append("line").attr("y1",y(v)).attr("y2",y(v)).attr("x1",x(0)).attr("x2",x(100)).attr("stroke",mid?"#bdb8a8":line).attr("stroke-dasharray",mid?"4 3":null);
+    svg.append("line").attr("x1",x(v)).attr("x2",x(v)).attr("y1",y(0)).attr("y2",y(100)).attr("stroke",mid?"#aab6c5":line).attr("stroke-dasharray",mid?"4 3":null);
+    svg.append("line").attr("y1",y(v)).attr("y2",y(v)).attr("x1",x(0)).attr("x2",x(100)).attr("stroke",mid?"#aab6c5":line).attr("stroke-dasharray",mid?"4 3":null);
     svg.append("text").attr("x",x(v)).attr("y",y(0)+16).attr("text-anchor","middle").attr("font-size",11).attr("fill",muted).text(v);
     svg.append("text").attr("x",x(0)-8).attr("y",y(v)+4).attr("text-anchor","end").attr("font-size",11).attr("fill",muted).text(v);
   });

@@ -35,11 +35,14 @@
     <div class="maptools">
       <label for="colorBy">Colour by</label>
       <select id="colorBy"></select>
+      <div class="seg2" id="viewSeg" role="group" aria-label="Map view"><button type="button" data-v="flat" class="on" aria-pressed="true">Flat map</button><button type="button" data-v="globe" aria-pressed="false">Globe</button></div>
+      <label class="chk"><input type="checkbox" id="gridToggle" checked> Grid lines</label>
       <label class="chk"><input type="checkbox" id="blocToggle"> Show the EU as one bloc</label>
-      <span class="hint">Click a country to open its card.</span>
+      <input id="mapFind" list="mapFindList" type="search" placeholder="Find a country" aria-label="Find a country on the map" autocomplete="off"><datalist id="mapFindList"></datalist>
+      <span class="hint" id="mapHint"></span>
     </div>
     <div class="mapwrap">
-      <div class="mapcol"><div class="card"><svg id="map" viewBox="0 0 960 500" role="img" aria-label="World map of AI middle-power tiers"></svg><div class="legend" id="legend"></div></div>
+      <div class="mapcol"><div class="card mapcard"><svg id="map" viewBox="0 0 960 500" role="img" aria-label="World map of AI middle-power tiers"></svg><div class="zoomctl" role="group" aria-label="Map zoom"><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">&minus;</button><button id="zoomReset" aria-label="Reset zoom" title="Reset zoom" disabled>Reset</button></div><div class="legend" id="legend"></div></div>
       <p class="figcap" id="mapCap"></p>
       <div id="mapTiers"></div></div>
       <aside class="card" id="cc"><div class="empty">Select a country on the map</div></aside>
